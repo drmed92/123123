@@ -12,8 +12,11 @@ header{display:flex;align-items:center;gap:12px;margin:6px 0 16px}
 background:linear-gradient(135deg,var(--b),var(--b2));display:grid;place-items:center}
 .logo svg{width:22px;height:22px;color:#fff}
 header h1{font-size:19px;margin:0;flex:1}
-.lang{padding:7px 15px;font-size:14px;font-weight:600;background:var(--line);
+.langs{display:flex;gap:4px}
+.lang{padding:6px 10px;font-size:13px;font-weight:600;background:var(--line);
 border:0;border-radius:10px;color:var(--txt);cursor:pointer;font-family:inherit}
+.lang.on{background:var(--b);color:#fff}
+html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
 section{background:var(--card);border:1px solid var(--line);border-radius:16px;
 padding:16px;margin-bottom:14px}
 h2{font-size:15px;margin:0 0 12px;color:var(--mut);font-weight:600;
@@ -90,7 +93,7 @@ border-radius:16px;padding:24px;text-align:center}
   stroke-linecap="round"><path d="M4 6h16v9H4z"/><path d="M8 19h8M12 15v4"/>
   <circle cx="8" cy="10.5" r="1"/><path d="M12 9v3M16 9v3"/></svg></div>
   <h1>ERemote</h1>
-  <button class="lang" id="lang" onclick="setLang(L=='en'?'ar':'en')">EN</button>
+  <div class="langs" id="langs"><button class="lang" data-l="ar" onclick="setLang('ar')">عربي</button><button class="lang" data-l="en" onclick="setLang('en')">EN</button><button class="lang" data-l="ko" onclick="setLang('ko')">한국어</button></div>
 </header>
 
 <div class="off-note" id="offnote"></div>
@@ -164,6 +167,7 @@ border-radius:16px;padding:24px;text-align:center}
   <select id="t_tz">
     <option value="Asia/Baghdad" data-k="baghdad"></option>
     <option value="Asia/Dubai" data-k="dubai"></option>
+    <option value="Asia/Seoul" data-k="seoul"></option>
   </select>
   <button style="width:100%" onclick="saveTime()" data-k="apply"></button>
 </section>
@@ -195,7 +199,7 @@ var D={
 en:{device:'Air conditioner',genset:'Generator',devtime:'Device time',
 on:'Turn ON',off:'Turn OFF',eco:'ECO mode',
 online:'Online',offline:'Offline',det:'Running',nodet:'Off',
-sent:'Command sent.',saved:'Saved.',err:'Error — try again.',
+sent:'Command sent.',saved:'Saved.',save:'Save',err:'Error — try again.',
 seen:'Last update: ',never:'Device has not connected yet.',
 offline2:'The device is offline. Changes will apply when it reconnects.',
 genTitle:'AutoGenset',gsDis:'Disabled',gsOn:'Turn AC ON',gsOff:'Turn AC OFF',gsEco:'Switch to ECO',
@@ -206,7 +210,7 @@ gsDelay:'Delay before sending (seconds)',
 schedules:'Schedules',action:'Action',at:'Time',days:'Days',add:'Add schedule',
 none:'No schedules yet.',pickDay:'Pick at least one day.',
 timeTitle:'Time & clock',ntp:'Automatic (internet time)',manual:'Set manually',
-tz:'Time zone',apply:'Apply',baghdad:'Baghdad / Kuwait / Riyadh (GMT+3)',dubai:'Dubai (GMT+4)',
+tz:'Time zone',apply:'Apply',baghdad:'Baghdad / Kuwait / Riyadh (GMT+3)',dubai:'Dubai (GMT+4)',seoul:'Seoul / Tokyo (GMT+9)',
 lang:'عربي',dayS:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
 h_gensetT:'AutoGenset',
 h_genset:'Watches for the Wi-Fi network broadcast by a small GENSET_ACTIVE emitter at your neighborhood generator.\n\n“When the generator turns ON” fires after the delay once that network appears — ECO saves the generator’s amps, OFF turns the AC off entirely.\n“When the generator turns OFF” fires once the network disappears — handy for turning the AC back ON automatically when grid power returns.\n\nThe ECO checkbox sends ON first, then ECO a moment later, because on most remotes the ECO button only works while the unit is already running.',
@@ -224,7 +228,7 @@ pgBad:'Enter 4 digits.'},
 ar:{device:'المكيف',genset:'المولّدة',devtime:'وقت الجهاز',
 on:'تشغيل',off:'إطفاء',eco:'الوضع الاقتصادي',
 online:'متصل',offline:'غير متصل',det:'تعمل',nodet:'متوقفة',
-sent:'تم إرسال الأمر.',saved:'تم الحفظ.',err:'خطأ — حاول مجدداً.',
+sent:'تم إرسال الأمر.',saved:'تم الحفظ.',save:'حفظ',err:'خطأ — حاول مجدداً.',
 seen:'آخر تحديث: ',never:'الجهاز لم يتصل بعد.',
 offline2:'الجهاز غير متصل. ستُطبَّق التغييرات عند عودته للاتصال.',
 genTitle:'كشف المولّدة تلقائياً',gsDis:'معطَّل',gsOn:'تشغيل المكيف',gsOff:'إطفاء المكيف',gsEco:'التحويل للوضع الاقتصادي',
@@ -235,7 +239,7 @@ gsDelay:'التأخير قبل الإرسال (بالثواني)',
 schedules:'الجدولة',action:'الإجراء',at:'الوقت',days:'الأيام',add:'إضافة جدولة',
 none:'لا توجد جدولات بعد.',pickDay:'اختر يوماً واحداً على الأقل.',
 timeTitle:'الوقت والساعة',ntp:'تلقائي (وقت الإنترنت)',manual:'ضبط يدوي',
-tz:'المنطقة الزمنية',apply:'تطبيق',baghdad:'بغداد / الكويت / الرياض (+3)',dubai:'دبي (+4)',
+tz:'المنطقة الزمنية',apply:'تطبيق',baghdad:'بغداد / الكويت / الرياض (+3)',dubai:'دبي (+4)',seoul:'سيول / طوكيو (+9)',
 lang:'EN',dayS:['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'],
 h_gensetT:'كشف المولّدة تلقائياً',
 h_genset:'يراقب شبكة الواي فاي التي يبثّها جهاز صغير باسم GENSET_ACTIVE عند مولّدة الحي.\n\n"عند تشغيل المولّدة" يُنفَّذ بعد التأخير المحدد فور ظهور تلك الشبكة — الاقتصادي يوفّر أمبيرات المولّدة، والإطفاء يطفئ المكيف بالكامل.\n"عند إطفاء المولّدة" يُنفَّذ فور اختفاء الشبكة — مفيد لتشغيل المكيف تلقائياً عند عودة كهرباء الشبكة العامة.\n\nخيار الاقتصادي يرسل التشغيل أولاً ثم الاقتصادي بعد لحظة، لأن زر الاقتصادي في أغلب الريموتات يعمل فقط والمكيف يعمل بالفعل.',
@@ -249,7 +253,36 @@ pgTitle:'هذا الرابط محمي',
 pgDesc:'أدخل رمز PIN المكوَّن من ٤ أرقام للوصول إلى هذا الجهاز.',
 pgSubmit:'فتح',pgWrong:'رمز خاطئ — حاول مجدداً.',
 pgLocked:'محاولات كثيرة — انتظر بضع دقائق وحاول مجدداً.',
-pgBad:'أدخل ٤ أرقام.'}};
+pgBad:'أدخل ٤ أرقام.'},
+ko:{device:'에어컨',genset:'발전기',devtime:'기기 시간',
+on:'켜기',off:'끄기',eco:'ECO 모드',
+online:'온라인',offline:'오프라인',det:'가동 중',nodet:'꺼짐',
+sent:'명령을 보냈어요.',saved:'저장했어요.',save:'저장',err:'오류 — 다시 시도하세요.',
+seen:'마지막 업데이트: ',never:'기기가 아직 연결된 적이 없어요.',
+offline2:'기기가 오프라인이에요. 다시 연결되면 변경 사항이 적용돼요.',
+genTitle:'AutoGenset',gsDis:'사용 안 함',gsOn:'에어컨 켜기',gsOff:'에어컨 끄기',gsEco:'ECO로 전환',
+gsOnHdr:'발전기가 켜질 때:',gsOffHdr:'발전기가 꺼질 때:',
+ecoOn:'ECO: 에어컨을 먼저 켠 다음 ECO로 전환 (대부분의 기종에서 필요)',
+advTitle:'고급',ledOn:'IR 명령을 보낼 때 기기 LED 깜빡이기',
+gsDelay:'전송 전 대기 시간 (초)',
+schedules:'예약',action:'동작',at:'시간',days:'요일',add:'예약 추가',
+none:'등록된 예약이 없어요.',pickDay:'요일을 하나 이상 선택하세요.',
+timeTitle:'시간 & 시계',ntp:'자동 (인터넷 시간)',manual:'직접 설정',
+tz:'시간대',apply:'적용',baghdad:'바그다드 / 쿠웨이트 / 리야드 (GMT+3)',dubai:'두바이 (GMT+4)',seoul:'서울 / 도쿄 (GMT+9)',
+lang:'한국어',dayS:['일','월','화','수','목','금','토'],
+h_gensetT:'AutoGenset',
+h_genset:'동네 발전기에 설치한 작은 GENSET_ACTIVE 송출기가 내보내는 Wi-Fi 네트워크를 감시해요.\n\n“발전기가 켜질 때”는 그 네트워크가 나타난 뒤 설정한 대기 시간이 지나면 실행돼요 — ECO는 발전기 전류를 아끼고, OFF는 에어컨을 완전히 꺼요.\n“발전기가 꺼질 때”는 네트워크가 사라지면 실행돼요 — 정전 후 전기가 다시 들어왔을 때 에어컨을 자동으로 켜기에 좋아요.\n\nECO 체크박스를 켜면 먼저 ON을 보내고 잠시 뒤 ECO를 보내요. 대부분의 리모컨에서 ECO 버튼은 에어컨이 이미 켜져 있을 때만 작동하기 때문이에요.',
+h_schedT:'예약',
+h_sched:'선택한 요일의 정해진 시간에 ON, OFF 또는 ECO를 자동으로 실행해요. 원하는 만큼 추가할 수 있고, 항목 옆의 ×를 누르면 삭제돼요.',
+h_timeT:'시간 & 시계',
+h_time:'“자동”은 인터넷 시간을 써요. “직접 설정”은 날짜와 시간을 직접 입력할 수 있어요. 시간대는 예약이 실행되는 정확한 시각에 영향을 줘요.',
+h_advT:'LED 표시등',
+h_adv:'IR 명령을 보낼 때마다 기기 내장 LED가 약 1초간 깜빡여서, 명령이 잘 전달됐는지 눈으로 확인할 수 있어요.',
+pgTitle:'보호된 링크예요',
+pgDesc:'이 기기에 접속하려면 4자리 PIN을 입력하세요.',
+pgSubmit:'잠금 해제',pgWrong:'PIN이 틀렸어요 — 다시 시도하세요.',
+pgLocked:'시도 횟수가 너무 많아요 — 몇 분 뒤에 다시 시도하세요.',
+pgBad:'4자리 숫자를 입력하세요.'}};
 var L='ar',ST=null,selDays=[],first=true,CODE=location.pathname.split('/').pop();
 
 function t(k){return D[L][k]}
@@ -262,11 +295,13 @@ $('helpbg').classList.add('show')}
 function closeHelp(){$('helpbg').classList.remove('show')}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeHelp()});
 
+function markLang(l){var b=$('langs').children;for(var i=0;i<b.length;i++)b[i].className='lang'+(b[i].getAttribute('data-l')==l?' on':'')}
+function loc(){return L=='ar'?'ar':L=='ko'?'ko-KR':'en-GB'}
 function setLang(l){L=l;try{localStorage.setItem('erl',l)}catch(e){}
 document.documentElement.lang=l;document.documentElement.dir=(l=='ar')?'rtl':'ltr';
 var els=document.querySelectorAll('[data-k]');
 for(var i=0;i<els.length;i++)els[i].textContent=t(els[i].getAttribute('data-k'));
-$('lang').textContent=t('lang');
+markLang(l);
 renderDays();render()}
 
 function renderDays(){var b=$('s_days');b.innerHTML='';
@@ -284,9 +319,9 @@ var g=ST.genset||{};
 $('gled').className='led'+(g.detected?' on':'');
 $('gst').textContent=on?(g.detected?t('det'):t('nodet')):'-';
 var tt=ST.time||{};
-$('now').textContent=tt.valid?new Date(tt.epoch*1000).toLocaleString(L=='ar'?'ar':'en-GB'):'--:--';
+$('now').textContent=tt.valid?new Date(tt.epoch*1000).toLocaleString(loc()):'--:--';
 var c=ST.codes||{};['on','off','eco'].forEach(function(b){$('b_'+b).disabled=!on||!c[b]});
-$('seen').textContent=ST.lastSeen?t('seen')+new Date(ST.lastSeen).toLocaleString(L=='ar'?'ar':'en-GB'):t('never');
+$('seen').textContent=ST.lastSeen?t('seen')+new Date(ST.lastSeen).toLocaleString(loc()):t('never');
 var sl=$('slist');sl.innerHTML='';var arr=ST.schedules||[];
 if(!arr.length){sl.innerHTML='<div class="empty">'+t('none')+'</div>';}
 else arr.forEach(function(s){var d=document.createElement('div');d.className='sched';
@@ -341,6 +376,6 @@ if(r.ok&&j.ok){$('pg_pin').value='';refresh();return}
 e.textContent=t('pgWrong')}catch(x){e.textContent=t('err')}}
 $('pg_pin').addEventListener('keydown',function(e){if(e.key==='Enter')submitPin()});
 
-var s='ar';try{s=localStorage.getItem('erl')||'ar'}catch(e){}
+var s='ar';try{s=localStorage.getItem('erl')||((navigator.language||'').slice(0,2)=='ko'?'ko':'ar')}catch(e){}
 setLang(s);refresh();setInterval(refresh,15000);
 </script></body></html>

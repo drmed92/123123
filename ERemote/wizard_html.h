@@ -20,9 +20,13 @@ display:flex;justify-content:center;align-items:flex-start}
 .card{max-width:420px;width:100%;background:var(--card);border:1px solid var(--line);
 border-radius:20px;padding:24px;margin-top:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);
 position:relative}
-.lang{position:absolute;top:14px;inset-inline-end:14px;padding:5px 12px;font-size:12px;
-font-weight:600;background:var(--line);border:0;border-radius:10px;color:var(--txt);
-cursor:pointer;font-family:inherit;display:none}
+.langs{display:none;justify-content:flex-end;gap:4px;margin:-6px 0 10px}
+.lang{padding:5px 10px;font-size:12px;font-weight:600;background:var(--line);border:0;
+border-radius:10px;color:var(--txt);cursor:pointer;font-family:inherit}
+.lang.on{background:var(--b);color:#fff}
+html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
+.big3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px}
+.big3 button{padding:19px 0;font-size:18px}
 .dots{display:flex;gap:7px;justify-content:center;margin:2px 0 18px}
 .dot{width:9px;height:9px;border-radius:50%;background:#28374b}
 .dot.act{background:var(--b2);box-shadow:0 0 8px rgba(14,165,164,.7)}
@@ -73,7 +77,7 @@ border-radius:50%;margin:14px auto;animation:sp 1s linear infinite}
 .linkrow button{flex:none;background:var(--line)}
 </style></head><body>
 <div class="card">
-  <button class="lang" id="langbtn" onclick="setLang(L=='en'?'ar':'en',true)">EN</button>
+  <div class="langs" id="langs"><button class="lang" data-l="ar" onclick="setLang('ar',true)">عربي</button><button class="lang" data-l="en" onclick="setLang('en',true)">EN</button><button class="lang" data-l="ko" onclick="setLang('ko',true)">한국어</button></div>
   <div class="dots" id="dots" style="display:none"></div>
   <div id="scr"></div>
 </div>
@@ -184,7 +188,60 @@ ar:{
  dWarn:'⚠ احفظ هذا الرابط الآن! أضِفه للمفضلة أو اكتبه. ستُغلق شبكة ERemote خلال ٥ دقائق لإراحة الجهاز — بعدها يمكنك التحكم بالمكيف عبر هذا الرابط فقط.',
  copy:'نسخ',copied:'تم نسخ الرابط.',
  open:'فتح لوحة التحكم',
- delayS:['٣ ثوانٍ','٥ ثوانٍ','١٠ ثوانٍ','١٥ ثانية','٣٠ ثانية','دقيقة واحدة','دقيقتان','٥ دقائق']}};
+ delayS:['٣ ثوانٍ','٥ ثوانٍ','١٠ ثوانٍ','١٥ ثانية','٣٠ ثانية','دقيقة واحدة','دقيقتان','٥ دقائق']},
+ko:{
+ bn_on:'켜기',bn_off:'끄기',bn_eco:'ECO',
+ wTitle:'ERemote에 오신 걸 환영해요',wSub:'내 손안의 스마트 에어컨 리모컨. 설정은 2분 정도 걸려요. 언어를 선택하세요:',
+ introTitle:'시작하기 전에',
+ introBody:'이 마법사는 에어컨 리모컨으로 세 가지 버튼 — 켜기, 끄기, ECO — 를 등록하도록 안내해요. 지금 리모컨을 가져와서 손에 들고 계세요. 안내가 나오면 기기의 검은 점을 향해 버튼을 하나씩 눌러 주세요.',
+ introBtn:'리모컨 준비 완료 — 시작!',
+ recTitle:'{B} 버튼 등록',
+ recHow:'에어컨 리모컨을 가져오세요. 기기의 검은 점에 향하게 한 뒤 {B} 버튼을 한 번 누르세요.',
+ listening:'신호를 기다리는 중… 지금 버튼을 누르세요',
+ recOk:'등록 완료!',
+ recPre:'이미 등록된 버튼이에요.',
+ recFail:'신호를 받지 못했어요. 리모컨을 검은 점에 향하게 하고 다시 시도하세요.',
+ recOvf:'신호가 너무 길어요 — 30cm 정도 떨어져서 다시 시도하세요.',
+ test:'에어컨에 테스트하기',testSent:'전송했어요 — 에어컨이 반응했나요?',
+ rerec:'다시 등록',retry:'다시 시도',next:'다음',back:'뒤로',
+ skipEco:'내 리모컨엔 ECO 버튼이 없어요 — 건너뛰기',
+ skipRec:'이 버튼은 건너뛰기 — 나중에 설정',
+ dmTitle:'건물 / 여러 대 관리 (선택)',
+ dmDesc:'이 기기가 여러 방처럼 함께 제어하는 묶음에 속한다면, 도메인에 가입해서 er.my.to/console 한 곳에서 관리할 수 있어요. 기기가 하나뿐이면 비워 두세요.',
+ dmName:'도메인 이름',dmPin:'4자리 PIN',dmSkip:'건너뛰기 — 기기 1대',
+ pnTitle:'링크를 PIN으로 보호하기 (선택)',
+ pnDesc:'기기 코드를 실수로 다른 사람에게 알려 줬을 때, PIN이 있으면 내 링크를 지킬 수 있어요. 공장 초기화를 해도 코드는 그대로 유지되기 때문에, 이런 경우엔 PIN이 진짜 해결책이에요. 비워 두면 건너뛰며, 나중에 대시보드에서 추가하거나 바꿀 수 있어요.',
+ pnPin:'4자리 PIN',pnSkip:'건너뛰기 — PIN 없이',
+ fTitle:'집 Wi-Fi에 연결',
+ fSub:'기기가 정확한 시간을 받고 인터넷으로 제어될 수 있도록 집 Wi-Fi를 선택하세요.',
+ scanning:'네트워크 검색 중…',refresh:'다시 검색',
+ other:'다른 네트워크 (이름 직접 입력)…',wifiName:'Wi-Fi 이름',
+ passFor:'Wi-Fi 비밀번호',connect:'연결',
+ connecting:'연결 중… 몇 초 동안 연결이 끊길 수 있어요 — 이 페이지에서 기다려 주세요.',
+ connOk:'연결됐어요!',connFail:'연결하지 못했어요. 비밀번호를 확인하고 다시 시도하세요.',
+ skipWifi:'지금은 건너뛰기',
+ skipWarn:'Wi-Fi 없이는 시계, 예약, 인터넷 제어가 작동하지 않아요. 나중에 메인 페이지에서 설정할 수 있어요. 그래도 건너뛸까요?',
+ skipYes:'네, 건너뛰기',
+ gTitle:'동네 발전기 (선택)',
+ gQ:'발전기에 GENSET_ACTIVE Wi-Fi 송출기가 설치되어 있나요?',
+ gNote:'발전기 쪽에 따로 설치하는 작은 기기예요. 없다면 “아니요”를 선택하세요.',
+ yes:'예',no:'아니요',
+ gAction:'발전기가 켜질 때:',gActionOff:'발전기가 꺼질 때:',
+ gsDis:'사용 안 함',gOn:'에어컨 켜기',gOff:'에어컨 끄기',gEco:'ECO로 전환',
+ ecoOn:'ECO: 에어컨을 먼저 켠 다음 ECO로 전환 (대부분의 기종에서 필요)',
+ gDelay:'전송 전 대기 시간 (초)',
+ gSeen:'✓ 발전기 네트워크가 지금 보여요',
+ gNotSeen:'지금은 발전기 네트워크가 보이지 않아요 (발전기가 꺼져 있다면 정상이에요).',
+ gSave:'저장하고 계속',
+ dTitle:'설정 완료!',
+ dOn:'켜기 버튼',dOff:'끄기 버튼',dEco:'ECO 버튼',dWifi:'Wi-Fi',dGen:'발전기',
+ done:'등록됨',skipped:'건너뜀',connected:'연결됨',enabled:'사용 중',disabled:'꺼짐',
+ dNote:'기기가 서버에 연결되면 나만의 인터넷 제어 링크가 메인 페이지에 표시돼요.',
+ dLink:'나만의 인터넷 제어 링크 — 저장해 두고 어디서든 열어 보세요:',
+ dWarn:'⚠ 지금 이 링크를 꼭 저장하세요! 즐겨찾기에 추가하거나 적어 두세요. 기기를 쉬게 하려고 ERemote Wi-Fi는 5분 뒤에 꺼지고, 그 이후에는 이 링크로만 에어컨을 제어할 수 있어요.',
+ copy:'복사',copied:'링크를 복사했어요.',
+ open:'제어판 열기',
+ delayS:['3초','5초','10초','15초','30초','1분','2분','5분']}};
 var DELAYS=[3,5,10,15,30,60,120,300];
 var L='ar',ST=null,cur='welcome',timers=[];
 var wifiPicked='',wifiSkipped=false,ecoSkipped=false,gsChoice=null;
@@ -195,9 +252,10 @@ function h(html){$('scr').innerHTML=html}
 function clearTimers(){timers.forEach(clearInterval);timers=[]}
 function every(ms,fn){var iv=setInterval(fn,ms);timers.push(iv);return iv}
 
+function markLang(l){var b=$('langs').children;for(var i=0;i<b.length;i++)b[i].className='lang'+(b[i].getAttribute('data-l')==l?' on':'')}
 function setLang(l,rerender){L=l;try{localStorage.setItem('erl',l)}catch(e){}
 document.documentElement.lang=l;document.documentElement.dir=(l=='ar')?'rtl':'ltr';
-$('langbtn').textContent=(l=='ar')?'EN':'عربي';
+markLang(l);
 if(rerender)go(cur)}
 
 async function getStatus(){try{var r=await fetch('/api/status');ST=await r.json()}catch(e){}}
@@ -220,12 +278,13 @@ else if(id=='done')showDone()}
 function nextOf(id){return STEPS[STEPS.indexOf(id)+1]}
 
 /* ---------- welcome ---------- */
-function showWelcome(){$('dots').style.display='none';$('langbtn').style.display='none';
+function showWelcome(){$('dots').style.display='none';$('langs').style.display='none';
 h('<div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16v9H4z"/><path d="M8 19h8M12 15v4"/><circle cx="8" cy="10.5" r="1"/><path d="M12 9v3M16 9v3"/></svg></div>'+
 '<h1>'+t('wTitle')+'</h1><p>'+t('wSub')+'</p>'+
-'<div class="big2"><button onclick="pickLang(\'ar\')">العربية</button>'+
-'<button onclick="pickLang(\'en\')">English</button></div>')}
-function pickLang(l){setLang(l,false);$('langbtn').style.display='block';go('intro')}
+'<div class="big3"><button onclick="pickLang(\'ar\')">العربية</button>'+
+'<button onclick="pickLang(\'en\')">English</button>'+
+'<button onclick="pickLang(\'ko\')">한국어</button></div>')}
+function pickLang(l){setLang(l,false);$('langs').style.display='flex';go('intro')}
 
 /* ---------- intro (what's about to happen) ---------- */
 function showIntro(){$('dots').style.display='none';
@@ -430,7 +489,7 @@ var b=document.querySelector('.linkrow button');if(b)b.textContent=t('copied')}
 
 /* ---------- boot ---------- */
 (async function(){
-var s='ar';try{s=localStorage.getItem('erl')||'ar'}catch(e){}
+var s='ar';try{s=localStorage.getItem('erl')||((navigator.language||'').slice(0,2)=='ko'?'ko':'ar')}catch(e){}
 setLang(s,false);
 await getStatus();
 go('welcome')})();

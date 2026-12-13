@@ -251,6 +251,7 @@ String irPath(const String& b){ return "/ir_"+b+".json"; }
 
 String posixTZ(const String& tz){
   if (tz == "Asia/Dubai") return "<+04>-4";   // GMT+4
+  if (tz == "Asia/Seoul") return "<+09>-9";   // GMT+9 (Korea/Japan), no DST
   return "<+03>-3";                            // Baghdad/Kuwait/Riyadh/Istanbul, no DST
 }
 
