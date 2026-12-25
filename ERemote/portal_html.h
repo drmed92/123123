@@ -249,7 +249,7 @@ recOk:'Code recorded!',recFail:'Nothing received — try again.',
 recOvf:'Signal too long for the buffer — try again from ~30 cm away.',
 queued:'Command sent.',
 schedules:'Schedules',action:'Action',at:'Time',days:'Days',add:'Add schedule',
-none:'No schedules yet.',pickDay:'Pick at least one day.',
+none:'No schedules yet.',pickDay:'Pick at least one day.',schedFull:'You can have up to 20 schedules.',
 rTitle:'Remote access',
 rDesc:'Control this AC from anywhere over the internet using your personal link.',
 rLink:'Your personal link',copy:'Copy',copied:'Link copied.',
@@ -288,7 +288,7 @@ h_access:'Once online, this device gets a personal link (er.my.to/r/CODE) that w
 h_gensetT:'AutoGenset',
 h_genset:'Watches for the Wi-Fi network broadcast by a small GENSET_ACTIVE emitter at your neighborhood generator.\n\n“When the generator turns ON” fires after the delay once that network appears — ECO saves the generator’s amps, OFF turns the AC off entirely.\n“When the generator turns OFF” fires once the network disappears — handy for turning the AC back ON automatically when grid power returns.\n\nThe ECO checkbox sends ON first, then ECO a moment later, because on most remotes the ECO button only works while the unit is already running.',
 h_schedT:'Schedules',
-h_sched:'Runs ON, OFF, or ECO automatically at a chosen time on the days you pick. Add as many as you like; tap × next to one to remove it.',
+h_sched:'Runs ON, OFF, or ECO automatically at a chosen time on the days you pick. Add up to 20; tap × next to one to remove it.',
 h_wifiT:'Wi-Fi',
 h_wifi:'The home network this device joins for internet access — needed for the clock and the remote link. Pick a network from the list, or choose “Other network…” to type a hidden network’s name yourself. “Forget network” disconnects and clears the saved password.',
 h_timeT:'Time & clock',
@@ -302,7 +302,7 @@ recOk:'تم تسجيل الكود!',recFail:'لم يصل شيء — حاول م�
 recOvf:'الإشارة أطول من الذاكرة — حاول من مسافة ٣٠ سم تقريباً.',
 queued:'تم إرسال الأمر.',
 schedules:'الجدولة',action:'الإجراء',at:'الوقت',days:'الأيام',add:'إضافة جدولة',
-none:'لا توجد جدولات بعد.',pickDay:'اختر يوماً واحداً على الأقل.',
+none:'لا توجد جدولات بعد.',pickDay:'اختر يوماً واحداً على الأقل.',schedFull:'الحد الأقصى ٢٠ جدولة.',
 rTitle:'التحكم عن بُعد',
 rDesc:'تحكم بهذا المكيف من أي مكان عبر الإنترنت باستخدام رابطك الخاص.',
 rLink:'رابطك الخاص',copy:'نسخ',copied:'تم نسخ الرابط.',
@@ -341,7 +341,7 @@ h_access:'بمجرد اتصال الجهاز بالإنترنت، يحصل عل�
 h_gensetT:'كشف المولّدة تلقائياً',
 h_genset:'يراقب شبكة الواي فاي التي يبثّها جهاز صغير باسم GENSET_ACTIVE عند مولّدة الحي.\n\n"عند تشغيل المولّدة" يُنفَّذ بعد التأخير المحدد فور ظهور تلك الشبكة — الاقتصادي يوفّر أمبيرات المولّدة، والإطفاء يطفئ المكيف بالكامل.\n"عند إطفاء المولّدة" يُنفَّذ فور اختفاء الشبكة — مفيد لتشغيل المكيف تلقائياً عند عودة كهرباء الشبكة العامة.\n\nخيار الاقتصادي يرسل التشغيل أولاً ثم الاقتصادي بعد لحظة، لأن زر الاقتصادي في أغلب الريموتات يعمل فقط والمكيف يعمل بالفعل.',
 h_schedT:'الجدولة',
-h_sched:'ينفّذ تشغيل أو إطفاء أو اقتصادي تلقائياً في وقت محدد وفي الأيام التي تختارها. أضف ما تشاء من الجدولات؛ اضغط × بجانب أي جدولة لحذفها.',
+h_sched:'ينفّذ تشغيل أو إطفاء أو اقتصادي تلقائياً في وقت محدد وفي الأيام التي تختارها. أضف حتى ٢٠ جدولة؛ اضغط × بجانب أي جدولة لحذفها.',
 h_wifiT:'الواي فاي',
 h_wifi:'شبكة المنزل التي ينضم إليها الجهاز للوصول للإنترنت — لازمة للساعة وللرابط عن بُعد. اختر شبكة من القائمة، أو اختر "شبكة أخرى…" لكتابة اسم شبكة مخفية بنفسك. "نسيان الشبكة" يقطع الاتصال ويمسح كلمة المرور المحفوظة.',
 h_timeT:'الوقت والساعة',
@@ -355,7 +355,7 @@ recOk:'코드를 등록했어요!',recFail:'신호를 받지 못했어요 — �
 recOvf:'신호가 버퍼보다 길어요 — 30cm 정도 떨어져서 다시 시도하세요.',
 queued:'명령을 보냈어요.',
 schedules:'예약',action:'동작',at:'시간',days:'요일',add:'예약 추가',
-none:'등록된 예약이 없어요.',pickDay:'요일을 하나 이상 선택하세요.',
+none:'등록된 예약이 없어요.',pickDay:'요일을 하나 이상 선택하세요.',schedFull:'예약은 최대 20개까지 등록할 수 있어요.',
 rTitle:'원격 접속',
 rDesc:'나만의 링크로 인터넷을 통해 어디서든 이 에어컨을 제어하세요.',
 rLink:'나만의 링크',copy:'복사',copied:'링크를 복사했어요.',
@@ -394,7 +394,7 @@ h_access:'인터넷에 연결되면 이 기기는 집 Wi-Fi뿐 아니라 어디�
 h_gensetT:'AutoGenset',
 h_genset:'동네 발전기에 설치한 작은 GENSET_ACTIVE 송출기가 내보내는 Wi-Fi 네트워크를 감시해요.\n\n“발전기가 켜질 때”는 그 네트워크가 나타난 뒤 설정한 대기 시간이 지나면 실행돼요 — ECO는 발전기 전류를 아끼고, OFF는 에어컨을 완전히 꺼요.\n“발전기가 꺼질 때”는 네트워크가 사라지면 실행돼요 — 정전 후 전기가 다시 들어왔을 때 에어컨을 자동으로 켜기에 좋아요.\n\nECO 체크박스를 켜면 먼저 ON을 보내고 잠시 뒤 ECO를 보내요. 대부분의 리모컨에서 ECO 버튼은 에어컨이 이미 켜져 있을 때만 작동하기 때문이에요.',
 h_schedT:'예약',
-h_sched:'선택한 요일의 정해진 시간에 ON, OFF 또는 ECO를 자동으로 실행해요. 원하는 만큼 추가할 수 있고, 항목 옆의 ×를 누르면 삭제돼요.',
+h_sched:'선택한 요일의 정해진 시간에 ON, OFF 또는 ECO를 자동으로 실행해요. 최대 20개까지 추가할 수 있고, 항목 옆의 ×를 누르면 삭제돼요.',
 h_wifiT:'Wi-Fi',
 h_wifi:'이 기기가 인터넷에 접속하기 위해 연결하는 집 네트워크예요 — 시계와 원격 링크에 필요해요. 목록에서 네트워크를 고르거나, “다른 네트워크…”를 선택해 숨겨진 네트워크의 이름을 직접 입력하세요. “네트워크 삭제”는 연결을 끊고 저장된 비밀번호를 지워요.',
 h_timeT:'시간 & 시계',
@@ -509,7 +509,7 @@ async function addSched(){if(!selDays.length){toast(t('pickDay'));return}
 var tm=$('s_time').value.split(':');
 try{var r=await fetch('/api/schedule',{method:'POST',
 body:JSON.stringify({action:$('s_act').value,hour:+tm[0],min:+tm[1],days:selDays})});
-if(r.ok){toast(t('saved'));refresh()}else toast(t('err'))}catch(e){toast(t('err'))}}
+if(r.ok){toast(t('saved'));refresh()}else toast(t(r.status==409?'schedFull':'err'))}catch(e){toast(t('err'))}}
 async function delSched(id){try{await fetch('/api/schedule?id='+id,{method:'DELETE'});
 refresh()}catch(e){toast(t('err'))}}
 

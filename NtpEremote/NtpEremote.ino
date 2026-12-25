@@ -111,8 +111,8 @@ uint32_t ledT0     = 0;
 // Clock + fire guard kept in RTC memory (survives deep sleep, not power loss).
 // drSince = dead-reckoned (un-NTP'd) sleep chunks since the last sync; capped so
 // drift can never compound across two blind sleeps and overshoot an event.
-struct RtcState { uint32_t magic; uint32_t epoch; int16_t lastFiredMow; uint16_t drSince; };
-const uint32_t RTC_MAGIC = 0x4E545032;   // "NTP2"
+struct RtcState { uint32_t magic; uint32_t epoch; uint32_t lastFiredMin; uint32_t drSince; };
+const uint32_t RTC_MAGIC = 0x4E545033;   // "NTP3" (bump when RtcState changes)
 const uint16_t MAX_DR_CHUNKS = 1;        // force an NTP re-sync after this many
 RtcState rtc;
 
@@ -237,9 +237,12 @@ uint32_t nextEventEpoch(uint32_t fromWall){
   return fromWall + secs;
 }
 
-// Fire every schedule whose minute-of-week == mow (once per minute).
-void fireDue(int mow){
-  if(rtc.lastFiredMow==mow) return;                    // already fired this minute
+// Fire every schedule due in the minute of 'wall' (once per minute). The guard is
+// the absolute minute, not the minute of the week: that one comes back every week.
+void fireDue(uint32_t wall){
+  if(rtc.lastFiredMin==wall/60) return;                // already fired this minute
+  time_t t=(time_t)wall; struct tm* g=gmtime(&t);
+  int mow=mowOf(g->tm_wday,g->tm_hour,g->tm_min);
   JsonDocument arr; readSched(arr); bool fired=false;
   for(JsonObject s: arr.as<JsonArray>()){
     for(JsonVariant v: s["days"].as<JsonArray>()){
@@ -249,7 +252,7 @@ void fireDue(int mow){
       }
     }
   }
-  if(fired){ rtc.lastFiredMow=mow; }
+  if(fired){ rtc.lastFiredMin=wall/60; }
 }
 
 /* ------------------------------ Wi-Fi / NTP ----------------------------- */
@@ -296,7 +299,9 @@ void deepSleepSecs(uint32_t secs){
   rtc.magic=RTC_MAGIC; rtc.epoch=nowEpoch()+secs;      // predicted wake time
   ESP.rtcUserMemoryWrite(0,(uint32_t*)&rtc,sizeof(rtc));
   WiFi.mode(WIFI_OFF);
-  ESP.deepSleep((uint64_t)secs*1000000ULL, WAKE_RF_DISABLED);
+  // Not WAKE_RF_DISABLED: that keeps Wi-Fi off until another deep sleep, and
+  // nearly every wake needs it for NTP.
+  ESP.deepSleep((uint64_t)secs*1000000ULL, WAKE_RF_DEFAULT);
 }
 // Dead-reckoned sleep toward a far target: wake DRIFT_MARGIN early so a slow
 // RC clock still arrives before the event (where NTP then corrects it).
@@ -328,9 +333,8 @@ void runOnce(){
     rtc.drSince=0;
     est=nowEpoch();
     // Safety net: if drift landed us a few seconds INTO the target minute, fire
-    // it now rather than skip a whole week (lastFiredMow guards repeats).
-    { time_t tn=(time_t)est; struct tm* gn=gmtime(&tn);
-      fireDue(mowOf(gn->tm_wday,gn->tm_hour,gn->tm_min)); }
+    // it now rather than skip a whole week (lastFiredMin guards repeats).
+    fireDue(est);
     next=nextEventEpoch(est); dt=(int32_t)(next-est);
   }
 
@@ -350,8 +354,7 @@ void runOnce(){
   // Final approach: stay awake on the accurate 26 MHz crystal (radio off) and
   // fire exactly when the scheduled minute arrives.
   while((int32_t)(next - nowEpoch()) > 0){ ledTask(); yield(); delay(20); }
-  time_t t=(time_t)next; struct tm* g=gmtime(&t);
-  fireDue(mowOf(g->tm_wday,g->tm_hour,g->tm_min));
+  fireDue(next);
   while(ledActive){ ledTask(); delay(4); }             // let the heartbeat finish
 
   // Sleep toward the following event (skip the minute we just fired).
@@ -512,8 +515,8 @@ void setup(){
 
   // Restore clock from RTC memory (valid across deep sleep, lost on power cut)
   ESP.rtcUserMemoryRead(0,(uint32_t*)&rtc,sizeof(rtc));
-  if(rtc.magic!=RTC_MAGIC){ rtc.magic=RTC_MAGIC; rtc.epoch=0; rtc.lastFiredMow=-1; rtc.drSince=0; }
-  baseEpoch=rtc.epoch; baseMillis=millis(); haveTime=(baseEpoch>0);
+  if(rtc.magic!=RTC_MAGIC){ rtc.magic=RTC_MAGIC; rtc.epoch=0; rtc.lastFiredMin=0; rtc.drSince=0; }
+  baseEpoch=rtc.epoch; baseMillis=millis(); haveTime=(baseEpoch>MIN_VALID_EP);
 
   uint32_t reason = ESP.getResetInfoPtr()->reason;
   bool wokeDeep  = (reason == REASON_DEEP_SLEEP_AWAKE);

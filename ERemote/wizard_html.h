@@ -118,7 +118,7 @@ en:{
  skipRec:'Skip this button — set it up later',
  flQ:'Do you have a fleet of ERemotes?',dmTitle:'Building / fleet',
  dmDesc:'Type the same domain name and PIN on every ERemote. Then control them all from er.my.to/console.',
- dmName:'Domain name',dmPin:'4-digit PIN',
+ dmName:'Domain name',dmPin:'4-digit PIN',dmBad:'Wrong PIN for this domain name.',dmLocked:'Too many wrong tries. Try again later.',
  pnTitle:'Protect your link with a PIN (optional)',
  pnDesc:'A PIN keeps your link private, even if someone knows the device code. Optional — you can add it later.',
  pnPin:'4-digit PIN',pnSkip:'Skip — no PIN',
@@ -171,7 +171,7 @@ ar:{
  skipRec:'تخطَّ هذا الزر — أعدّه لاحقاً',
  flQ:'هل لديك أكثر من جهاز ERemote؟',dmTitle:'مبنى / أسطول',
  dmDesc:'اكتب نفس اسم النطاق ونفس الرمز على كل جهاز، ثم تحكم بها كلها من er.my.to/console.',
- dmName:'اسم النطاق',dmPin:'رمز من ٤ أرقام',
+ dmName:'اسم النطاق',dmPin:'رمز من ٤ أرقام',dmBad:'الرمز خاطئ لهذا النطاق.',dmLocked:'محاولات خاطئة كثيرة. حاول لاحقاً.',
  pnTitle:'احمِ رابطك برمز PIN (اختياري)',
  pnDesc:'رمز PIN يحمي رابطك حتى لو عرف أحد رمز الجهاز. اختياري — يمكنك إضافته لاحقاً.',
  pnPin:'رمز من ٤ أرقام',pnSkip:'تخطَّ — بدون رمز',
@@ -224,7 +224,7 @@ ko:{
  skipRec:'이 버튼은 건너뛰기 — 나중에 설정',
  flQ:'ERemote가 여러 대인가요?',dmTitle:'건물 / 여러 대 관리',
  dmDesc:'모든 기기에 같은 도메인 이름과 PIN을 입력하세요. 그러면 er.my.to/console에서 한 번에 제어할 수 있어요.',
- dmName:'도메인 이름',dmPin:'4자리 PIN',
+ dmName:'도메인 이름',dmPin:'4자리 PIN',dmBad:'이 도메인의 PIN이 아니에요.',dmLocked:'잘못된 시도가 너무 많아요. 나중에 다시 시도하세요.',
  pnTitle:'링크를 PIN으로 보호하기 (선택)',
  pnDesc:'PIN을 설정하면 기기 코드를 아는 사람도 내 링크를 열 수 없어요. 선택 사항이며 나중에 추가할 수 있어요.',
  pnPin:'4자리 PIN',pnSkip:'건너뛰기 — PIN 없이',
@@ -474,7 +474,8 @@ function showDomain(){dots(6);
 h(FLEETSC+'<h1>'+t('dmTitle')+'</h1><p>'+t('dmDesc')+'</p>'+
 '<label>'+t('dmName')+'</label><input id="dm_name" maxlength="24" autocapitalize="off" placeholder="building1">'+
 '<label>'+t('dmPin')+'</label><input id="dm_pin" type="tel" maxlength="4" inputmode="numeric" placeholder="0000">'+
-'<button class="pri" onclick="domainSave()">'+t('gSave')+'</button>'+
+'<div class="st bad" id="dm_st"></div>'+
+'<button class="pri" id="dm_go" onclick="domainSave()">'+t('gSave')+'</button>'+
 '<button class="ghost" onclick="go(\'done\')">'+t('back')+'</button>');
 if(ST&&ST.domain)$('dm_name').value=ST.domain}
 async function domainSave(){
@@ -482,7 +483,15 @@ var n=$('dm_name').value.trim().toLowerCase(),p=$('dm_pin').value.trim();
 if(!n){go('done');return}
 if(!/^[a-z0-9][a-z0-9-]{1,23}$/.test(n)||!/^[0-9]{4}$/.test(p)){
 var e=$('dm_pin');e.style.borderColor='var(--bad)';return}
+$('dm_go').disabled=true;$('dm_st').textContent='';
 try{await fetch('/api/domain',{method:'POST',body:JSON.stringify({name:n,pin:p})})}catch(e){}
+await getStatus();
+// Only the server knows whether the PIN is right: wait for its answer while online.
+for(var i=0;i<10&&ST&&ST.domainErr=='pending'&&ST.wifi&&ST.wifi.connected;i++){
+await new Promise(function(f){setTimeout(f,1000)});await getStatus()}
+if(cur!='domain'||!$('dm_go'))return;
+var er=ST&&ST.domainErr;
+if(er&&er!='pending'){$('dm_st').textContent=t(er=='locked'?'dmLocked':'dmBad');$('dm_go').disabled=false;return}
 go('done')}
 
 /* ---------- link PIN (optional; protects the personal link) ---------- */
