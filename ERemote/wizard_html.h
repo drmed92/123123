@@ -45,11 +45,17 @@ button:disabled{opacity:.5}
 font-size:15px;margin-top:12px;text-decoration:underline;padding:8px}
 .big2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
 .big2 button{padding:19px 0;font-size:19px}
-.pulse{width:78px;height:78px;border-radius:50%;margin:20px auto;position:relative;
-background:#0e2233;display:grid;place-items:center;font-size:30px}
-.pulse::after{content:'';position:absolute;inset:0;border-radius:50%;
-border:2px solid var(--b2);animation:pw 1.5s ease-out infinite}
-@keyframes pw{0%{transform:scale(.75);opacity:1}100%{transform:scale(1.55);opacity:0}}
+.scene{display:block;width:100%;max-width:300px;margin:4px auto 12px}
+html[dir=rtl] .scene{transform:scaleX(-1)}
+.scene .w{opacity:0;animation:wv 2.4s ease-out infinite}
+@keyframes wv{0%{opacity:0;transform:translateX(0)}8%{opacity:1}50%{opacity:1;transform:translateX(86px)}58%,100%{opacity:0;transform:translateX(94px)}}
+.scene .hl{opacity:0;animation:hl 2.4s infinite}
+@keyframes hl{0%{opacity:0}6%{opacity:1}30%,100%{opacity:0}}
+.scene .bt{fill:#475569;animation:bt 2.4s infinite}
+@keyframes bt{0%{fill:#fff}6%{fill:#5eead4}22%,100%{fill:#475569}}
+.scene .rg{opacity:0;animation:rg 2.4s infinite}
+@keyframes rg{0%,40%{opacity:0;transform:scale(.6)}52%{opacity:1}80%,100%{opacity:0;transform:scale(1.9)}}
+@media(prefers-reduced-motion:reduce){.scene *{animation:none}}
 .okmark{width:78px;height:78px;border-radius:50%;margin:20px auto;background:#123527;
 display:grid;place-items:center;font-size:36px;color:var(--ok)}
 .st{text-align:center;font-size:16.5px;min-height:1.4em;margin:4px 0 10px}
@@ -243,6 +249,19 @@ ko:{
  open:'제어판 열기',
  delayS:['3초','5초','10초','15초','30초','1분','2분','5분']}};
 var DELAYS=[3,5,10,15,30,60,120,300];
+/* Original remote presses a button -> shining waves -> the black dot on ERemote.
+   Pure CSS/SVG: costs the ESP only these bytes; the phone does the animating. */
+var SCENE='<svg class="scene" viewBox="0 0 280 110" aria-hidden="true">'+
+'<defs><radialGradient id="hg"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></radialGradient></defs>'+
+'<g stroke="#b3c0d4" stroke-width="2"><rect x="8" y="38" width="86" height="34" rx="10" fill="#243244"/>'+
+'<rect x="196" y="18" width="72" height="74" rx="14" fill="#1b2a3d"/></g>'+
+'<g fill="#64748b"><circle cx="26" cy="55" r="4"/><circle cx="42" cy="55" r="4"/><circle cx="58" cy="55" r="4"/></g>'+
+'<circle class="bt" cx="76" cy="55" r="6"/><circle class="hl" cx="98" cy="55" r="16" fill="url(#hg)"/>'+
+'<g transform="translate(100 55)" fill="none" stroke="#5eead4" stroke-linecap="round">'+
+[0,1,2].map(function(i){return '<g class="w" style="animation-delay:'+i*.22+'s"><path d="M0-15Q12 0 0 15" stroke-width="7" opacity=".25"/><path d="M0-15Q12 0 0 15" stroke-width="3"/></g>'}).join('')+'</g>'+
+'<circle cx="252" cy="34" r="3.5" fill="#86efac"/>'+
+'<g transform="translate(196 55)"><circle class="rg" r="11" fill="none" stroke="#5eead4" stroke-width="3"/>'+
+'<circle r="7" fill="#000" stroke="#fff" stroke-width="2"/></g></svg>';
 var L='ar',ST=null,cur='welcome',timers=[];
 var wifiPicked='',wifiSkipped=false,ecoSkipped=false,gsChoice=null;
 
@@ -288,7 +307,7 @@ function pickLang(l){setLang(l,false);$('langs').style.display='flex';go('intro'
 
 /* ---------- intro (what's about to happen) ---------- */
 function showIntro(){$('dots').style.display='none';
-h('<div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16v9H4z"/><path d="M8 19h8M12 15v4"/><circle cx="8" cy="10.5" r="1"/><path d="M12 9v3M16 9v3"/></svg></div>'+
+h(SCENE+
 '<h1>'+t('introTitle')+'</h1><p>'+t('introBody')+'</p>'+
 '<button class="pri" onclick="go(\'on\')">'+t('introBtn')+'</button>')}
 
@@ -300,7 +319,7 @@ startRec(b)}
 function startRec(b){
 clearTimers();                    // drop any prior record window still polling
 h(recHdr(b)+'<p>'+t('recHow').replace('{B}',t('bn_'+b))+'</p>'+
-'<div class="pulse">⚫</div><div class="count" id="cnt">30</div>'+
+SCENE+'<div class="count" id="cnt">30</div>'+
 '<div class="st" id="rst">'+t('listening')+'</div>'+
 '<button class="ghost" onclick="go(nextOf(\''+b+'\'))">'+t(b=='eco'?'skipEco':'skipRec')+'</button>');
 var seq0=(ST&&ST.lastCapture&&ST.lastCapture.seq)||0;   // baseline; wait for a NEW capture
