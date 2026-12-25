@@ -2,7 +2,8 @@
    the device is not provisioned, or on demand at /?setup=1).
    Step-by-step, Arabic default, RTL, no jargon. Steps: language -> record
    ON -> record OFF -> record ECO (skippable) -> Wi-Fi from a scanned list
-   (skippable) -> generator (optional) -> done.
+   (skippable) -> generator (optional) -> link PIN (optional) -> done. The done
+   screen asks about a fleet; only "Yes" opens the domain form.
    Uses /api/record, /api/send, /api/status, /api/scan, /api/wifi,
    /api/genset, /api/init. */
 #pragma once
@@ -115,9 +116,9 @@ en:{
  rerec:'Record again',retry:'Try again',next:'Next',back:'Back',
  skipEco:'My remote has no ECO button — skip',
  skipRec:'Skip this button — set it up later',
- dmTitle:'Building / fleet (optional)',
- dmDesc:'Many rooms? Group them and control them all from er.my.to/console. Only one device? Skip.',
- dmName:'Domain name',dmPin:'4-digit PIN',dmSkip:'Skip — single device',
+ flQ:'Do you have a fleet of ERemotes?',dmTitle:'Building / fleet',
+ dmDesc:'Type the same domain name and PIN on every ERemote. Then control them all from er.my.to/console.',
+ dmName:'Domain name',dmPin:'4-digit PIN',
  pnTitle:'Protect your link with a PIN (optional)',
  pnDesc:'A PIN keeps your link private, even if someone knows the device code. Optional — you can add it later.',
  pnPin:'4-digit PIN',pnSkip:'Skip — no PIN',
@@ -149,7 +150,7 @@ en:{
  dLink:'Your internet control link — save it and open it from anywhere:',
  dWarn:'⚠ Save this link NOW! The ERemote Wi-Fi closes in 5 minutes — after that, this link is the only way to control the AC.',
  copy:'Copy',copied:'Link copied.',
- open:'Open control panel',
+ fin:'Finished',
  delayS:['3 seconds','5 seconds','10 seconds','15 seconds','30 seconds','1 minute','2 minutes','5 minutes']},
 ar:{
  bn_on:'التشغيل',bn_off:'الإطفاء',bn_eco:'الاقتصادي',
@@ -168,9 +169,9 @@ ar:{
  rerec:'إعادة التسجيل',retry:'حاول مجدداً',next:'التالي',back:'رجوع',
  skipEco:'الريموت لا يحتوي على زر اقتصادي — تخطَّ',
  skipRec:'تخطَّ هذا الزر — أعدّه لاحقاً',
- dmTitle:'مبنى / أسطول (اختياري)',
- dmDesc:'عدة غرف؟ اجمعها وتحكم بها كلها من er.my.to/console. جهاز واحد فقط؟ تخطَّ.',
- dmName:'اسم النطاق',dmPin:'رمز من ٤ أرقام',dmSkip:'تخطَّ — جهاز واحد',
+ flQ:'هل لديك أكثر من جهاز ERemote؟',dmTitle:'مبنى / أسطول',
+ dmDesc:'اكتب نفس اسم النطاق ونفس الرمز على كل جهاز، ثم تحكم بها كلها من er.my.to/console.',
+ dmName:'اسم النطاق',dmPin:'رمز من ٤ أرقام',
  pnTitle:'احمِ رابطك برمز PIN (اختياري)',
  pnDesc:'رمز PIN يحمي رابطك حتى لو عرف أحد رمز الجهاز. اختياري — يمكنك إضافته لاحقاً.',
  pnPin:'رمز من ٤ أرقام',pnSkip:'تخطَّ — بدون رمز',
@@ -202,7 +203,7 @@ ar:{
  dLink:'رابط التحكم عبر الإنترنت الخاص بك — احفظه وافتحه من أي مكان:',
  dWarn:'⚠ احفظ هذا الرابط الآن! ستُغلق شبكة ERemote خلال ٥ دقائق — بعدها يمكنك التحكم بالمكيف عبر هذا الرابط فقط.',
  copy:'نسخ',copied:'تم نسخ الرابط.',
- open:'فتح لوحة التحكم',
+ fin:'انتهيت',
  delayS:['٣ ثوانٍ','٥ ثوانٍ','١٠ ثوانٍ','١٥ ثانية','٣٠ ثانية','دقيقة واحدة','دقيقتان','٥ دقائق']},
 ko:{
  bn_on:'켜기',bn_off:'끄기',bn_eco:'ECO',
@@ -221,9 +222,9 @@ ko:{
  rerec:'다시 등록',retry:'다시 시도',next:'다음',back:'뒤로',
  skipEco:'내 리모컨엔 ECO 버튼이 없어요 — 건너뛰기',
  skipRec:'이 버튼은 건너뛰기 — 나중에 설정',
- dmTitle:'건물 / 여러 대 관리 (선택)',
- dmDesc:'방이 여러 개인가요? 하나로 묶어 er.my.to/console에서 한 번에 제어하세요. 기기가 하나면 건너뛰세요.',
- dmName:'도메인 이름',dmPin:'4자리 PIN',dmSkip:'건너뛰기 — 기기 1대',
+ flQ:'ERemote가 여러 대인가요?',dmTitle:'건물 / 여러 대 관리',
+ dmDesc:'모든 기기에 같은 도메인 이름과 PIN을 입력하세요. 그러면 er.my.to/console에서 한 번에 제어할 수 있어요.',
+ dmName:'도메인 이름',dmPin:'4자리 PIN',
  pnTitle:'링크를 PIN으로 보호하기 (선택)',
  pnDesc:'PIN을 설정하면 기기 코드를 아는 사람도 내 링크를 열 수 없어요. 선택 사항이며 나중에 추가할 수 있어요.',
  pnPin:'4자리 PIN',pnSkip:'건너뛰기 — PIN 없이',
@@ -255,7 +256,7 @@ ko:{
  dLink:'나만의 인터넷 제어 링크 — 저장해 두고 어디서든 열어 보세요:',
  dWarn:'⚠ 지금 이 링크를 꼭 저장하세요! ERemote Wi-Fi는 5분 뒤에 꺼지고, 그 이후에는 이 링크로만 에어컨을 제어할 수 있어요.',
  copy:'복사',copied:'링크를 복사했어요.',
- open:'제어판 열기',
+ fin:'완료',
  delayS:['3초','5초','10초','15초','30초','1분','2분','5분']}};
 var DELAYS=[3,5,10,15,30,60,120,300];
 /* Animated picture per step. The ESP only serves these bytes from flash; the phone
@@ -309,7 +310,7 @@ async function getStatus(){try{var r=await fetch('/api/status');ST=await r.json(
 function codeSet(b){return !!(ST&&ST.codes&&ST.codes[b]&&ST.codes[b].set)}
 
 /* ---------- navigation ---------- */
-var STEPS=['on','off','eco','wifi','genset','domain','pin','done'];
+var STEPS=['on','off','eco','wifi','genset','pin','done'];
 function dots(i){var d=$('dots');d.style.display='flex';d.innerHTML='';
 for(var k=0;k<STEPS.length;k++){var s=document.createElement('div');
 s.className='dot'+(k<i?' done':k==i?' act':'');d.appendChild(s)}}
@@ -440,7 +441,7 @@ h(scn('gen')+'<h1>'+t('gTitle')+'</h1><p>'+t('gQ')+'</p><p style="font-size:14px
 async function gensetNo(){gsChoice='disabled';
 try{await fetch('/api/genset',{method:'POST',body:JSON.stringify(
 {mode:'disabled',delay:3,ssid:'GENSET_ACTIVE'})})}catch(e){}
-go('domain')}
+go('pin')}
 function gensetYes(){clearTimers();
 var rb=function(nm,id,val,lbl,chk){return '<div class="radio"><input type="radio" name="'+nm+'" id="'+id+'" value="'+val+'"'+(chk?' checked':'')+'>'+
 '<label for="'+id+'" style="font-size:15px;color:var(--txt)">'+lbl+'</label></div>'};
@@ -466,26 +467,26 @@ gsChoice=$('ga_eco').checked?'eco':'off';
 var om=document.querySelector('input[name="gao"]:checked').value;
 try{await fetch('/api/genset',{method:'POST',body:JSON.stringify(
 {mode:gsChoice,offMode:om,ecoOn:$('gecoon').checked,delay:Math.max(0,parseInt($('gdel').value)||0),ssid:'GENSET_ACTIVE'})})}catch(e){}
-go('domain')}
+go('pin')}
 
-/* ---------- domain (optional fleet membership) ---------- */
-function showDomain(){dots(5);
+/* ---------- domain (fleet; only via "Yes" on the last screen) ---------- */
+function showDomain(){dots(6);
 h(FLEETSC+'<h1>'+t('dmTitle')+'</h1><p>'+t('dmDesc')+'</p>'+
 '<label>'+t('dmName')+'</label><input id="dm_name" maxlength="24" autocapitalize="off" placeholder="building1">'+
 '<label>'+t('dmPin')+'</label><input id="dm_pin" type="tel" maxlength="4" inputmode="numeric" placeholder="0000">'+
-'<button class="pri" onclick="domainSave()">'+t('next')+'</button>'+
-'<button class="ghost" onclick="go(\'pin\')">'+t('dmSkip')+'</button>');
+'<button class="pri" onclick="domainSave()">'+t('gSave')+'</button>'+
+'<button class="ghost" onclick="go(\'done\')">'+t('back')+'</button>');
 if(ST&&ST.domain)$('dm_name').value=ST.domain}
 async function domainSave(){
 var n=$('dm_name').value.trim().toLowerCase(),p=$('dm_pin').value.trim();
-if(!n){go('pin');return}
+if(!n){go('done');return}
 if(!/^[a-z0-9][a-z0-9-]{1,23}$/.test(n)||!/^[0-9]{4}$/.test(p)){
 var e=$('dm_pin');e.style.borderColor='var(--bad)';return}
 try{await fetch('/api/domain',{method:'POST',body:JSON.stringify({name:n,pin:p})})}catch(e){}
-go('pin')}
+go('done')}
 
 /* ---------- link PIN (optional; protects the personal link) ---------- */
-function showLinkPin(){dots(6);
+function showLinkPin(){dots(5);
 h(PINSC+'<h1>'+t('pnTitle')+'</h1><p>'+t('pnDesc')+'</p>'+
 '<label>'+t('pnPin')+'</label><input id="pn_pin" type="tel" maxlength="4" inputmode="numeric" placeholder="0000">'+
 '<button class="pri" onclick="linkPinSave()">'+t('next')+'</button>'+
@@ -498,7 +499,7 @@ try{await fetch('/api/linkpin',{method:'POST',body:JSON.stringify({pin:p})})}cat
 go('done')}
 
 /* ---------- done ---------- */
-async function showDone(){dots(7);
+async function showDone(){dots(6);
 try{await fetch('/api/init',{method:'POST'})}catch(e){}
 await getStatus();
 renderDoneCard();
@@ -506,9 +507,11 @@ renderDoneCard();
 // and swap the generic note for the real link the moment it exists.
 if(!(ST&&ST.remote&&ST.remote.claimed)){var n=0;
 every(3000,async function(){n++;await getStatus();
+if(cur!='done')return;   // left for the fleet form while this was in flight
 if(ST&&ST.remote&&ST.remote.claimed){clearTimers();renderDoneCard()}
 else if(n>=30)clearTimers()})}}
 function renderDoneCard(){
+var dom=ST&&ST.domain?ST.domain.replace(/</g,'&lt;'):'';
 var row=function(name,ok,okTxt,noTxt){
 return name+': <b'+(ok?'':' style="color:var(--mut)"')+'>'+(ok?okTxt:noTxt)+'</b><br>'};
 var r=(ST&&ST.remote)||{};
@@ -528,7 +531,8 @@ row(t('dEco'),codeSet('eco'),t('done'),t('skipped'))+
 row(t('dWifi'),ST&&ST.wifi&&ST.wifi.connected,t('connected'),t('skipped'))+
 row(t('dGen'),gsChoice&&gsChoice!='disabled',t('enabled'),t('disabled'))+
 '</p>'+linkPart+
-'<button class="pri" onclick="location.href=\'/\'">'+t('open')+'</button>')}
+'<p style="font-size:14px;margin:0">'+t(dom?'dmName':'flQ')+(dom?':':'')+'<button class="ghost" style="display:inline;width:auto;margin:0;font-size:14px" onclick="go(\'domain\')">'+(dom||t('yes'))+'</button></p>'+
+'<button class="pri" style="background:#15803d" onclick="location.href=\'/\'">'+t('fin')+'</button>')}
 function copyWLink(){var i=$('wlink');i.select();i.setSelectionRange(0,200);
 try{navigator.clipboard.writeText(i.value).then(function(){},function(){document.execCommand('copy')})}
 catch(e){document.execCommand('copy')}
