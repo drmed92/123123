@@ -45,17 +45,26 @@ button:disabled{opacity:.5}
 font-size:15px;margin-top:12px;text-decoration:underline;padding:8px}
 .big2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
 .big2 button{padding:19px 0;font-size:19px}
-.scene{display:block;width:100%;max-width:300px;margin:4px auto 12px}
-html[dir=rtl] .scene{transform:scaleX(-1)}
+.scene{display:block;width:100%;max-width:320px;margin:4px auto 12px}
 .scene .w{opacity:0;animation:wv 2.4s ease-out infinite}
-@keyframes wv{0%{opacity:0;transform:translateX(0)}8%{opacity:1}50%{opacity:1;transform:translateX(86px)}58%,100%{opacity:0;transform:translateX(94px)}}
+@keyframes wv{0%{opacity:0;transform:translateX(0)}8%{opacity:1}50%{opacity:1;transform:translateX(82px)}58%,100%{opacity:0;transform:translateX(90px)}}
 .scene .hl{opacity:0;animation:hl 2.4s infinite}
 @keyframes hl{0%{opacity:0}6%{opacity:1}30%,100%{opacity:0}}
-.scene .bt{fill:#475569;animation:bt 2.4s infinite}
-@keyframes bt{0%{fill:#fff}6%{fill:#5eead4}22%,100%{fill:#475569}}
+.scene .bt{fill:var(--c,#5eead4);animation:bt 2.4s infinite}
+@keyframes bt{0%{fill:#fff}22%{fill:var(--c,#5eead4)}}
 .scene .rg{opacity:0;animation:rg 2.4s infinite}
 @keyframes rg{0%,40%{opacity:0;transform:scale(.6)}52%{opacity:1}80%,100%{opacity:0;transform:scale(1.9)}}
-@media(prefers-reduced-motion:reduce){.scene *{animation:none}}
+.scene .led{animation:ld 1.6s infinite}
+@keyframes ld{0%,100%{opacity:.25}50%{opacity:1}}
+.scene .fl{opacity:0;animation:fl 2.4s infinite}
+@keyframes fl{0%,45%{opacity:0;transform:translateY(-4px)}60%{opacity:1}100%{opacity:0;transform:translateY(14px)}}
+.scene .pd{fill:#334155;animation:pd 2.4s infinite}
+@keyframes pd{0%{fill:#334155}6%,88%{fill:#5eead4}100%{fill:#334155}}
+.scene .sh{animation:sh 2.4s infinite}
+@keyframes sh{0%,55%{transform:translateY(-8px)}62%,100%{transform:translateY(0)}}
+.scene .bar{transform-box:fill-box;transform-origin:50% 100%;animation:br 1.6s ease-in-out infinite}
+@keyframes br{50%{transform:scaleY(.4)}}
+@media(prefers-reduced-motion:reduce){.scene *{animation:none!important}}
 .okmark{width:78px;height:78px;border-radius:50%;margin:20px auto;background:#123527;
 display:grid;place-items:center;font-size:36px;color:var(--ok)}
 .st{text-align:center;font-size:16.5px;min-height:1.4em;margin:4px 0 10px}
@@ -93,10 +102,10 @@ en:{
  bn_on:'ON',bn_off:'OFF',bn_eco:'ECO',
  wTitle:'Welcome to ERemote',wSub:'Your smart AC remote. Setup takes about two minutes. Choose your language:',
  introTitle:'Before we start',
- introBody:'This wizard will ask you to record three buttons — ON, OFF, and ECO — using your air conditioner’s own remote control. Go get it now and keep it in your hand. When asked, you’ll point it at the black dot on the device and press one button at a time.',
+ introBody:'Get your AC remote. You’ll point it at the black dot and press one button at a time.',
  introBtn:'I have the remote — let’s go',
  recTitle:'Record the {B} button',
- recHow:'Bring the AC remote control. Point it at the black dot on the device, then press the {B} button once.',
+ recHow:'Point the AC remote at the black dot, then press {B} once.',
  listening:'Listening… press the button now',
  recOk:'Recorded successfully!',
  recPre:'This button is already recorded.',
@@ -107,24 +116,24 @@ en:{
  skipEco:'My remote has no ECO button — skip',
  skipRec:'Skip this button — set it up later',
  dmTitle:'Building / fleet (optional)',
- dmDesc:'If this device is part of a set you control together (e.g. many rooms), join a domain to manage them from one console at er.my.to/console. Leave blank for a single device.',
+ dmDesc:'Many rooms? Group them and control them all from er.my.to/console. Only one device? Skip.',
  dmName:'Domain name',dmPin:'4-digit PIN',dmSkip:'Skip — single device',
  pnTitle:'Protect your link with a PIN (optional)',
- pnDesc:'If you ever share your device’s code with someone by mistake, a PIN keeps your link private. Even a factory reset keeps the same code, so this is the real fix for that. Leave blank to skip — you can add or change it later from the dashboard.',
+ pnDesc:'A PIN keeps your link private, even if someone knows the device code. Optional — you can add it later.',
  pnPin:'4-digit PIN',pnSkip:'Skip — no PIN',
  fTitle:'Connect to home Wi-Fi',
- fSub:'Choose your home Wi-Fi so the device gets the correct time and can be controlled from the internet.',
+ fSub:'Choose your home Wi-Fi, so the clock and internet control work.',
  scanning:'Searching for networks…',refresh:'Search again',
  other:'Another network (type the name)…',wifiName:'Wi-Fi name',
  passFor:'Password for',connect:'Connect',
  connecting:'Connecting… the connection may blink for a few seconds — stay on this page.',
  connOk:'Connected!',connFail:'Could not connect. Check the password and try again.',
  skipWifi:'Skip for now',
- skipWarn:'Without Wi-Fi: the clock, the schedules, and internet control will not work until you set it up later from the main page. Skip anyway?',
+ skipWarn:'Without Wi-Fi, the clock, schedules and internet control won’t work. Skip anyway?',
  skipYes:'Yes, skip',
  gTitle:'Neighborhood generator (optional)',
  gQ:'Is the GENSET_ACTIVE Wi-Fi emitter installed at your generator?',
- gNote:'This is a separate small device installed at the generator. If you don’t have one, choose No.',
+ gNote:'A small separate device at the generator. Don’t have one? Choose No.',
  yes:'Yes',no:'No',
  gAction:'When the generator turns ON:',gActionOff:'When the generator turns OFF:',
  gsDis:'Disabled',gOn:'Turn the AC ON',gOff:'Turn the AC OFF',gEco:'Switch to ECO',
@@ -136,9 +145,9 @@ en:{
  dTitle:'All set!',
  dOn:'ON button',dOff:'OFF button',dEco:'ECO button',dWifi:'Wi-Fi',dGen:'Generator',
  done:'recorded',skipped:'skipped',connected:'connected',enabled:'enabled',disabled:'off',
- dNote:'Your personal internet control link will appear on the main page once the device connects to the server.',
+ dNote:'Your control link will appear on the main page once the device connects.',
  dLink:'Your internet control link — save it and open it from anywhere:',
- dWarn:'⚠ Save this link NOW! Bookmark it or write it down. The ERemote Wi-Fi will close in 5 minutes to rest the device — after that you control the AC only through this link.',
+ dWarn:'⚠ Save this link NOW! The ERemote Wi-Fi closes in 5 minutes — after that, this link is the only way to control the AC.',
  copy:'Copy',copied:'Link copied.',
  open:'Open control panel',
  delayS:['3 seconds','5 seconds','10 seconds','15 seconds','30 seconds','1 minute','2 minutes','5 minutes']},
@@ -146,10 +155,10 @@ ar:{
  bn_on:'التشغيل',bn_off:'الإطفاء',bn_eco:'الاقتصادي',
  wTitle:'أهلاً بك في ERemote',wSub:'جهاز التحكم الذكي بالمكيف. الإعداد يستغرق دقيقتين تقريباً. اختر لغتك:',
  introTitle:'قبل أن نبدأ',
- introBody:'سيطلب منك المعالج تسجيل ثلاثة أزرار — التشغيل والإطفاء والاقتصادي — باستخدام ريموت المكيف نفسه. أحضره الآن وأمسكه بيدك. عند الطلب، ستوجّهه نحو النقطة السوداء على الجهاز وتضغط زراً واحداً في كل مرة.',
+ introBody:'أحضر ريموت المكيف. ستوجّهه نحو النقطة السوداء وتضغط زراً واحداً في كل مرة.',
  introBtn:'الريموت بيدي — لنبدأ',
  recTitle:'تسجيل زر {B}',
- recHow:'أحضر ريموت المكيف. وجّهه نحو النقطة السوداء على الجهاز، ثم اضغط زر {B} مرة واحدة.',
+ recHow:'وجّه ريموت المكيف نحو النقطة السوداء، ثم اضغط زر {B} مرة واحدة.',
  listening:'جارٍ الاستماع… اضغط الزر الآن',
  recOk:'تم التسجيل بنجاح!',
  recPre:'هذا الزر مسجَّل مسبقاً.',
@@ -160,24 +169,24 @@ ar:{
  skipEco:'الريموت لا يحتوي على زر اقتصادي — تخطَّ',
  skipRec:'تخطَّ هذا الزر — أعدّه لاحقاً',
  dmTitle:'مبنى / أسطول (اختياري)',
- dmDesc:'إذا كان هذا الجهاز ضمن مجموعة تتحكم بها معاً (عدة غرف مثلاً)، انضم إلى نطاق لإدارتها من لوحة واحدة على er.my.to/console. اتركه فارغاً لجهاز واحد.',
+ dmDesc:'عدة غرف؟ اجمعها وتحكم بها كلها من er.my.to/console. جهاز واحد فقط؟ تخطَّ.',
  dmName:'اسم النطاق',dmPin:'رمز من ٤ أرقام',dmSkip:'تخطَّ — جهاز واحد',
  pnTitle:'احمِ رابطك برمز PIN (اختياري)',
- pnDesc:'إذا شاركت رمز جهازك بالخطأ مع أحد، يُبقي رمز PIN رابطك خاصاً. حتى إعادة ضبط المصنع تُبقي نفس الرمز، لذا هذا هو الحل الحقيقي لتلك الحالة. اتركه فارغاً للتخطي — يمكنك إضافته أو تغييره لاحقاً من لوحة التحكم.',
+ pnDesc:'رمز PIN يحمي رابطك حتى لو عرف أحد رمز الجهاز. اختياري — يمكنك إضافته لاحقاً.',
  pnPin:'رمز من ٤ أرقام',pnSkip:'تخطَّ — بدون رمز',
  fTitle:'الاتصال بواي فاي المنزل',
- fSub:'اختر شبكة الواي فاي في منزلك ليحصل الجهاز على الوقت الصحيح وتتمكن من التحكم به عبر الإنترنت.',
+ fSub:'اختر شبكة الواي فاي في منزلك، لتعمل الساعة والتحكم عبر الإنترنت.',
  scanning:'جارٍ البحث عن الشبكات…',refresh:'إعادة البحث',
  other:'شبكة أخرى (اكتب الاسم)…',wifiName:'اسم شبكة الواي فاي',
  passFor:'كلمة مرور',connect:'اتصال',
  connecting:'جارٍ الاتصال… قد ينقطع الاتصال لثوانٍ قليلة — ابقَ في هذه الصفحة.',
  connOk:'تم الاتصال!',connFail:'تعذّر الاتصال. تحقق من كلمة المرور وحاول مجدداً.',
  skipWifi:'تخطَّ الآن',
- skipWarn:'بدون واي فاي: الساعة والجدولة والتحكم عبر الإنترنت لن تعمل حتى تقوم بإعدادها لاحقاً من الصفحة الرئيسية. هل تريد التخطي؟',
+ skipWarn:'بدون واي فاي لن تعمل الساعة والجدولة والتحكم عبر الإنترنت. هل تريد التخطي؟',
  skipYes:'نعم، تخطَّ',
  gTitle:'مولّدة الحي (اختياري)',
  gQ:'هل تم تركيب جهاز بث GENSET_ACTIVE عند المولّدة؟',
- gNote:'هذا جهاز صغير منفصل يُركَّب عند المولّدة. إذا لم يكن لديك واحد، اختر لا.',
+ gNote:'جهاز صغير منفصل عند المولّدة. ليس لديك؟ اختر لا.',
  yes:'نعم',no:'لا',
  gAction:'عند تشغيل المولّدة:',gActionOff:'عند إطفاء المولّدة:',
  gsDis:'معطَّل',gOn:'تشغيل المكيف',gOff:'إطفاء المكيف',gEco:'التحويل للوضع الاقتصادي',
@@ -189,9 +198,9 @@ ar:{
  dTitle:'اكتمل الإعداد!',
  dOn:'زر التشغيل',dOff:'زر الإطفاء',dEco:'الزر الاقتصادي',dWifi:'الواي فاي',dGen:'المولّدة',
  done:'مسجَّل',skipped:'تم تخطيه',connected:'متصل',enabled:'مفعَّل',disabled:'معطَّل',
- dNote:'رابط التحكم عبر الإنترنت الخاص بك سيظهر في الصفحة الرئيسية بعد اتصال الجهاز بالخادم.',
+ dNote:'سيظهر رابط التحكم في الصفحة الرئيسية بعد اتصال الجهاز.',
  dLink:'رابط التحكم عبر الإنترنت الخاص بك — احفظه وافتحه من أي مكان:',
- dWarn:'⚠ احفظ هذا الرابط الآن! أضِفه للمفضلة أو اكتبه. ستُغلق شبكة ERemote خلال ٥ دقائق لإراحة الجهاز — بعدها يمكنك التحكم بالمكيف عبر هذا الرابط فقط.',
+ dWarn:'⚠ احفظ هذا الرابط الآن! ستُغلق شبكة ERemote خلال ٥ دقائق — بعدها يمكنك التحكم بالمكيف عبر هذا الرابط فقط.',
  copy:'نسخ',copied:'تم نسخ الرابط.',
  open:'فتح لوحة التحكم',
  delayS:['٣ ثوانٍ','٥ ثوانٍ','١٠ ثوانٍ','١٥ ثانية','٣٠ ثانية','دقيقة واحدة','دقيقتان','٥ دقائق']},
@@ -199,10 +208,10 @@ ko:{
  bn_on:'켜기',bn_off:'끄기',bn_eco:'ECO',
  wTitle:'ERemote에 오신 걸 환영해요',wSub:'내 손안의 스마트 에어컨 리모컨. 설정은 2분 정도 걸려요. 언어를 선택하세요:',
  introTitle:'시작하기 전에',
- introBody:'이 마법사는 에어컨 리모컨으로 세 가지 버튼 — 켜기, 끄기, ECO — 를 등록하도록 안내해요. 지금 리모컨을 가져와서 손에 들고 계세요. 안내가 나오면 기기의 검은 점을 향해 버튼을 하나씩 눌러 주세요.',
+ introBody:'에어컨 리모컨을 가져오세요. 기기의 검은 점을 향해 버튼을 하나씩 누르면 돼요.',
  introBtn:'리모컨 준비 완료 — 시작!',
  recTitle:'{B} 버튼 등록',
- recHow:'에어컨 리모컨을 가져오세요. 기기의 검은 점에 향하게 한 뒤 {B} 버튼을 한 번 누르세요.',
+ recHow:'에어컨 리모컨을 검은 점에 향하게 하고 {B} 버튼을 한 번 누르세요.',
  listening:'신호를 기다리는 중… 지금 버튼을 누르세요',
  recOk:'등록 완료!',
  recPre:'이미 등록된 버튼이에요.',
@@ -213,20 +222,20 @@ ko:{
  skipEco:'내 리모컨엔 ECO 버튼이 없어요 — 건너뛰기',
  skipRec:'이 버튼은 건너뛰기 — 나중에 설정',
  dmTitle:'건물 / 여러 대 관리 (선택)',
- dmDesc:'이 기기가 여러 방처럼 함께 제어하는 묶음에 속한다면, 도메인에 가입해서 er.my.to/console 한 곳에서 관리할 수 있어요. 기기가 하나뿐이면 비워 두세요.',
+ dmDesc:'방이 여러 개인가요? 하나로 묶어 er.my.to/console에서 한 번에 제어하세요. 기기가 하나면 건너뛰세요.',
  dmName:'도메인 이름',dmPin:'4자리 PIN',dmSkip:'건너뛰기 — 기기 1대',
  pnTitle:'링크를 PIN으로 보호하기 (선택)',
- pnDesc:'기기 코드를 실수로 다른 사람에게 알려 줬을 때, PIN이 있으면 내 링크를 지킬 수 있어요. 공장 초기화를 해도 코드는 그대로 유지되기 때문에, 이런 경우엔 PIN이 진짜 해결책이에요. 비워 두면 건너뛰며, 나중에 대시보드에서 추가하거나 바꿀 수 있어요.',
+ pnDesc:'PIN을 설정하면 기기 코드를 아는 사람도 내 링크를 열 수 없어요. 선택 사항이며 나중에 추가할 수 있어요.',
  pnPin:'4자리 PIN',pnSkip:'건너뛰기 — PIN 없이',
  fTitle:'집 Wi-Fi에 연결',
- fSub:'기기가 정확한 시간을 받고 인터넷으로 제어될 수 있도록 집 Wi-Fi를 선택하세요.',
+ fSub:'집 Wi-Fi를 선택하세요. 그래야 시계와 인터넷 제어가 작동해요.',
  scanning:'네트워크 검색 중…',refresh:'다시 검색',
  other:'다른 네트워크 (이름 직접 입력)…',wifiName:'Wi-Fi 이름',
  passFor:'Wi-Fi 비밀번호',connect:'연결',
  connecting:'연결 중… 몇 초 동안 연결이 끊길 수 있어요 — 이 페이지에서 기다려 주세요.',
  connOk:'연결됐어요!',connFail:'연결하지 못했어요. 비밀번호를 확인하고 다시 시도하세요.',
  skipWifi:'지금은 건너뛰기',
- skipWarn:'Wi-Fi 없이는 시계, 예약, 인터넷 제어가 작동하지 않아요. 나중에 메인 페이지에서 설정할 수 있어요. 그래도 건너뛸까요?',
+ skipWarn:'Wi-Fi 없이는 시계, 예약, 인터넷 제어가 작동하지 않아요. 그래도 건너뛸까요?',
  skipYes:'네, 건너뛰기',
  gTitle:'동네 발전기 (선택)',
  gQ:'발전기에 GENSET_ACTIVE Wi-Fi 송출기가 설치되어 있나요?',
@@ -242,26 +251,45 @@ ko:{
  dTitle:'설정 완료!',
  dOn:'켜기 버튼',dOff:'끄기 버튼',dEco:'ECO 버튼',dWifi:'Wi-Fi',dGen:'발전기',
  done:'등록됨',skipped:'건너뜀',connected:'연결됨',enabled:'사용 중',disabled:'꺼짐',
- dNote:'기기가 서버에 연결되면 나만의 인터넷 제어 링크가 메인 페이지에 표시돼요.',
+ dNote:'기기가 연결되면 메인 페이지에 제어 링크가 표시돼요.',
  dLink:'나만의 인터넷 제어 링크 — 저장해 두고 어디서든 열어 보세요:',
- dWarn:'⚠ 지금 이 링크를 꼭 저장하세요! 즐겨찾기에 추가하거나 적어 두세요. 기기를 쉬게 하려고 ERemote Wi-Fi는 5분 뒤에 꺼지고, 그 이후에는 이 링크로만 에어컨을 제어할 수 있어요.',
+ dWarn:'⚠ 지금 이 링크를 꼭 저장하세요! ERemote Wi-Fi는 5분 뒤에 꺼지고, 그 이후에는 이 링크로만 에어컨을 제어할 수 있어요.',
  copy:'복사',copied:'링크를 복사했어요.',
  open:'제어판 열기',
  delayS:['3초','5초','10초','15초','30초','1분','2분','5분']}};
 var DELAYS=[3,5,10,15,30,60,120,300];
-/* Original remote presses a button -> shining waves -> the black dot on ERemote.
-   Pure CSS/SVG: costs the ESP only these bytes; the phone does the animating. */
-var SCENE='<svg class="scene" viewBox="0 0 280 110" aria-hidden="true">'+
-'<defs><radialGradient id="hg"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></radialGradient></defs>'+
-'<g stroke="#b3c0d4" stroke-width="2"><rect x="8" y="38" width="86" height="34" rx="10" fill="#243244"/>'+
-'<rect x="196" y="18" width="72" height="74" rx="14" fill="#1b2a3d"/></g>'+
-'<g fill="#64748b"><circle cx="26" cy="55" r="4"/><circle cx="42" cy="55" r="4"/><circle cx="58" cy="55" r="4"/></g>'+
-'<circle class="bt" cx="76" cy="55" r="6"/><circle class="hl" cx="98" cy="55" r="16" fill="url(#hg)"/>'+
-'<g transform="translate(100 55)" fill="none" stroke="#5eead4" stroke-linecap="round">'+
-[0,1,2].map(function(i){return '<g class="w" style="animation-delay:'+i*.22+'s"><path d="M0-15Q12 0 0 15" stroke-width="7" opacity=".25"/><path d="M0-15Q12 0 0 15" stroke-width="3"/></g>'}).join('')+'</g>'+
-'<circle cx="252" cy="34" r="3.5" fill="#86efac"/>'+
-'<g transform="translate(196 55)"><circle class="rg" r="11" fill="none" stroke="#5eead4" stroke-width="3"/>'+
-'<circle r="7" fill="#000" stroke="#fff" stroke-width="2"/></g></svg>';
+/* Animated picture per step. The ESP only serves these bytes from flash; the phone
+   animates. PIC = Blender renders of the real case and of a generic white AC remote
+   (24-colour PNG). Never mirrored for RTL: the holes must match the real case. */
+var PIC={remote:'data:image/png;base64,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',
+case:'data:image/png;base64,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'};
+function pic(n,x,y,w,h){return '<image href="'+PIC[n]+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>'}
+function rp(n,f){for(var i=0,o='';i<n;i++)o+=f(i);return o}
+var BX='fill="#e6ebf2" stroke="#97a3b4" stroke-width="2"';
+var SH={
+remote:pic('remote',2,38.7,104,40.2)+'<circle class="bt" cx="48.3" cy="55.3" r="6.3"/><circle cx="205" cy="55" r="3.6"/><circle cx="205" cy="55" r="8.5" fill="none" stroke="#0d9488" stroke-width="2.5"/>',
+router:'<path d="M26 44L18 18M84 44L92 18" stroke="#97a3b4" stroke-width="4" stroke-linecap="round"/><rect x="6" y="42" width="98" height="28" rx="8" '+BX+'/><g fill="#0f9f6e">'+
+rp(3,function(i){return '<circle class="led" style="animation-delay:'+i*.4+'s" cx="'+(24+i*16)+'" cy="56" r="4"/>'})+'</g>',
+gen:'<g fill="#64748b"><circle cx="24" cy="82" r="7"/><circle cx="86" cy="82" r="7"/></g><path d="M22 32v-8h66v8" fill="none" stroke="#97a3b4" stroke-width="4" stroke-linejoin="round"/><rect x="6" y="32" width="98" height="48" rx="9" '+BX+'/><polygon class="led" points="60,37 42,58 54,58 49,75 68,52 56,52" fill="#f59e0b"/>',
+ac:'<rect x="4" y="30" width="102" height="42" rx="9" '+BX+'/><path d="M14 60h82" stroke="#97a3b4" stroke-width="3" stroke-linecap="round"/><circle class="led" cx="94" cy="41" r="3.5" fill="#0f9f6e"/><g stroke="#7dd3fc" stroke-width="4" stroke-linecap="round">'+
+rp(3,function(i){return '<path class="fl" style="animation-delay:'+i*.25+'s" d="M'+(29+i*26)+' 80v10"/>'})+'</g>'};
+var WV='<defs><radialGradient id="hg"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></radialGradient></defs>'+
+'<circle class="hl" cx="108" cy="55" r="16" fill="url(#hg)"/><g transform="translate(110 55)" fill="none" stroke="#5eead4" stroke-linecap="round">'+
+rp(3,function(i){return '<g class="w" style="animation-delay:'+i*.22+'s"><path d="M0-15Q12 0 0 15" stroke-width="7" opacity=".25"/><path d="M0-15Q12 0 0 15" stroke-width="3"/></g>'})+'</g>';
+var RG='<g transform="translate(205 55)"><circle class="rg" r="11" fill="none" stroke="#14b8a6" stroke-width="3"/></g>';
+function svg(x,c){return '<svg class="scene" viewBox="0 0 280 110" aria-hidden="true"'+(c?' style="--c:'+c+'"':'')+'>'+x+'</svg>'}
+/* thing on the left -> waves -> ERemote; the AC scene runs the waves the other way */
+function scn(a,c){return svg(pic('case',188,25,88,59)+SH[a]+(a=='ac'?'<g transform="translate(310 0) scale(-1 1)">'+WV+'</g>':WV+RG),c)}
+var CLR={on:'#22c55e',off:'#ef4444',eco:'#f59e0b'};
+/* PIN: four dots fill in, the padlock clicks shut */
+var PINSC=svg('<g transform="translate(140 0)"><path class="sh" d="M-13 44v-12a13 13 0 0 1 26 0v12" fill="none" stroke="#97a3b4" stroke-width="5" stroke-linecap="round"/><rect x="-24" y="42" width="48" height="38" rx="9" '+BX+'/><circle cy="58" r="5" fill="#0f766e"/><path d="M0 60v8" stroke="#0f766e" stroke-width="3" stroke-linecap="round"/>'+
+rp(4,function(i){return '<circle class="pd" style="animation-delay:'+i*.3+'s" cx="'+(-33+i*22)+'" cy="98" r="5"/>'})+'</g>');
+/* Fleet: several ERemotes report to one screen */
+var FLEETSC=svg('<path d="M28 46V74H186M76 46V74M124 46V74" fill="none" stroke="#475569" stroke-width="2"/>'+
+rp(3,function(i){return pic('case',6+i*48,20,44,29.5)+'<circle class="led" style="animation-delay:'+i*.5+'s" cx="'+(28+i*48)+'" cy="12" r="4" fill="#86efac"/>'})+
+'<path d="M228 82v12M210 95h36" stroke="#97a3b4" stroke-width="4" stroke-linecap="round"/><rect x="182" y="24" width="92" height="58" rx="8" '+BX+'/><g fill="#0f9f8f">'+
+rp(4,function(i){var y=[20,34,16,27][i];return '<rect class="bar" style="animation-delay:'+i*.25+'s" x="'+(196+i*18)+'" y="'+(72-y)+'" width="11" height="'+y+'" rx="2"/>'})+'</g>');
+
 var L='ar',ST=null,cur='welcome',timers=[];
 var wifiPicked='',wifiSkipped=false,ecoSkipped=false,gsChoice=null;
 
@@ -307,7 +335,7 @@ function pickLang(l){setLang(l,false);$('langs').style.display='flex';go('intro'
 
 /* ---------- intro (what's about to happen) ---------- */
 function showIntro(){$('dots').style.display='none';
-h(SCENE+
+h(scn('remote')+
 '<h1>'+t('introTitle')+'</h1><p>'+t('introBody')+'</p>'+
 '<button class="pri" onclick="go(\'on\')">'+t('introBtn')+'</button>')}
 
@@ -319,7 +347,7 @@ startRec(b)}
 function startRec(b){
 clearTimers();                    // drop any prior record window still polling
 h(recHdr(b)+'<p>'+t('recHow').replace('{B}',t('bn_'+b))+'</p>'+
-SCENE+'<div class="count" id="cnt">30</div>'+
+scn('remote',CLR[b])+'<div class="count" id="cnt">30</div>'+
 '<div class="st" id="rst">'+t('listening')+'</div>'+
 '<button class="ghost" onclick="go(nextOf(\''+b+'\'))">'+t(b=='eco'?'skipEco':'skipRec')+'</button>');
 var seq0=(ST&&ST.lastCapture&&ST.lastCapture.seq)||0;   // baseline; wait for a NEW capture
@@ -356,7 +384,7 @@ h('<h1>'+t('fTitle')+'</h1><div class="okmark">✓</div>'+
 '<button class="ghost" onclick="renderWifiList()">'+t('refresh')+'</button>');return}
 renderWifiList()}
 function renderWifiList(){clearTimers();
-h('<h1>'+t('fTitle')+'</h1><p>'+t('fSub')+'</p>'+
+h(scn('router')+'<h1>'+t('fTitle')+'</h1><p>'+t('fSub')+'</p>'+
 '<div class="spin" id="wspin"></div><div class="netlist" id="nets" style="display:none"></div>'+
 '<button class="sec" id="wref" style="display:none" onclick="renderWifiList()">'+t('refresh')+'</button>'+
 '<button class="ghost" onclick="wifiSkipAsk()">'+t('skipWifi')+'</button>');
@@ -378,7 +406,7 @@ o.onclick=function(){showWifiPass('',true)};el.appendChild(o)}
 if(tries>=12)clearTimers()};
 poll();every(2000,poll)}
 function showWifiPass(name,sec){clearTimers();
-h('<h1>'+t('fTitle')+'</h1>'+
+h(scn('router')+'<h1>'+t('fTitle')+'</h1>'+
 (name?'<p>'+t('passFor')+' <b style="color:var(--txt)">'+name.replace(/</g,'&lt;')+'</b></p>'
 :'<label>'+t('wifiName')+'</label><input id="wname" maxlength="32">')+
 (sec?'<input id="wpass" type="password" maxlength="64" placeholder="••••••••">':'')+
@@ -388,7 +416,7 @@ async function wifiConnect(name,sec){
 var n=name||($('wname')?$('wname').value.trim():'');if(!n)return;
 var p=sec&&$('wpass')?$('wpass').value:'';
 wifiPicked=n;
-h('<h1>'+t('fTitle')+'</h1><div class="spin"></div>'+
+h(scn('router')+'<h1>'+t('fTitle')+'</h1><div class="spin"></div>'+
 '<div class="st warn">'+t('connecting')+'</div>');
 try{await fetch('/api/wifi',{method:'POST',body:JSON.stringify({ssid:n,pass:p})})}catch(e){}
 var n2=0;
@@ -406,7 +434,7 @@ h('<h1>'+t('fTitle')+'</h1><p style="color:var(--warn)">'+t('skipWarn')+'</p>'+
 
 /* ---------- genset step ---------- */
 function showGenset(){dots(4);
-h('<h1>'+t('gTitle')+'</h1><p>'+t('gQ')+'</p><p style="font-size:14px">'+t('gNote')+'</p>'+
+h(scn('gen')+'<h1>'+t('gTitle')+'</h1><p>'+t('gQ')+'</p><p style="font-size:14px">'+t('gNote')+'</p>'+
 '<div class="big2"><button onclick="gensetYes()">'+t('yes')+'</button>'+
 '<button class="sec" style="margin:0" onclick="gensetNo()">'+t('no')+'</button></div>')}
 async function gensetNo(){gsChoice='disabled';
@@ -442,7 +470,7 @@ go('domain')}
 
 /* ---------- domain (optional fleet membership) ---------- */
 function showDomain(){dots(5);
-h('<h1>'+t('dmTitle')+'</h1><p>'+t('dmDesc')+'</p>'+
+h(FLEETSC+'<h1>'+t('dmTitle')+'</h1><p>'+t('dmDesc')+'</p>'+
 '<label>'+t('dmName')+'</label><input id="dm_name" maxlength="24" autocapitalize="off" placeholder="building1">'+
 '<label>'+t('dmPin')+'</label><input id="dm_pin" type="tel" maxlength="4" inputmode="numeric" placeholder="0000">'+
 '<button class="pri" onclick="domainSave()">'+t('next')+'</button>'+
@@ -458,7 +486,7 @@ go('pin')}
 
 /* ---------- link PIN (optional; protects the personal link) ---------- */
 function showLinkPin(){dots(6);
-h('<h1>'+t('pnTitle')+'</h1><p>'+t('pnDesc')+'</p>'+
+h(PINSC+'<h1>'+t('pnTitle')+'</h1><p>'+t('pnDesc')+'</p>'+
 '<label>'+t('pnPin')+'</label><input id="pn_pin" type="tel" maxlength="4" inputmode="numeric" placeholder="0000">'+
 '<button class="pri" onclick="linkPinSave()">'+t('next')+'</button>'+
 '<button class="ghost" onclick="go(\'done\')">'+t('pnSkip')+'</button>')}
@@ -493,7 +521,7 @@ var linkPart=(r.claimed&&rlink)
  'background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);'+
  'border-radius:12px;padding:12px;margin:4px 0 6px">'+t('dWarn')+'</p>'
 :'<p>'+t('dNote')+'</p>';
-h('<h1>'+t('dTitle')+'</h1><div class="okmark">✓</div><p class="sum" style="text-align:center">'+
+h(scn('ac')+'<h1>'+t('dTitle')+'</h1><p class="sum" style="text-align:center">'+
 row(t('dOn'),codeSet('on'),t('done'),t('skipped'))+
 row(t('dOff'),codeSet('off'),t('done'),t('skipped'))+
 row(t('dEco'),codeSet('eco'),t('done'),t('skipped'))+
