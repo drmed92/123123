@@ -167,7 +167,7 @@ bool     apOn          = true;
 uint32_t bootMillis    = 0;
 uint32_t staConnectedAt= 0;
 uint32_t staBeginAt    = 0;      // last WiFi.begin(); scans pause while associating
-uint32_t linkShownAt   = 0;      // first moment the device was online (link shown)
+uint32_t linkShownAt   = 0;      // setup finished AND online (link shown); 0 = not yet
 uint32_t lastServerOk  = 0;      // last time MQTT was connected (server reachable)
 int      lastSchedKey  = -1;
 
@@ -398,12 +398,12 @@ void stopAP(){
 }
 void manageAP(){
   bool reachable = mqtt.connected();
-  if(reachable){ lastServerOk=millis(); if(linkShownAt==0) linkShownAt=millis(); }
+  if(reachable){ lastServerOk=millis(); if(linkShownAt==0 && provisioned) linkShownAt=millis(); }
 
   // Not set up yet: always keep the AP so the customer can run the wizard.
   if(!ident.claimed){ if(!apOn) startAP(); return; }
 
-  bool grace = linkShownAt && millis()-linkShownAt < AP_GRACE_AFTER_LINK;
+  bool grace = linkShownAt==0 || millis()-linkShownAt < AP_GRACE_AFTER_LINK;
   bool unreachable = (lastServerOk==0) || (millis()-lastServerOk > SERVER_UNREACH_TO_AP);
 
   if(grace || unreachable){ if(!apOn) startAP(); }   // reading window, or offline
@@ -457,6 +457,7 @@ void handleInit(){                       // first-boot provisioning
   if(!LittleFS.exists("/config.json")) saveConfig();
   if(!LittleFS.exists("/sched.json")){ JsonDocument d; d.to<JsonArray>(); writeSched(d); }
   provisioned=true;
+  linkShownAt=0;                         // last wizard screen: AP_GRACE_AFTER_LINK starts now
   sendJson(200, "{\"ok\":true}");
 }
 

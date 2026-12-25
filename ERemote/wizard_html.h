@@ -292,11 +292,12 @@ rp(3,function(i){return pic('case',6+i*48,20,44,29.5)+'<circle class="led" style
 rp(4,function(i){var y=[20,34,16,27][i];return '<rect class="bar" style="animation-delay:'+i*.25+'s" x="'+(196+i*18)+'" y="'+(72-y)+'" width="11" height="'+y+'" rx="2"/>'})+'</g>');
 
 var L='ar',ST=null,cur='welcome',timers=[];
-var wifiPicked='',wifiSkipped=false,ecoSkipped=false,gsChoice=null;
+var wifiPicked='',wifiSec=true,wifiSkipped=false,ecoSkipped=false,gsChoice=null;
 
 function t(k){return D[L][k]}
 function $(id){return document.getElementById(id)}
 function h(html){$('scr').innerHTML=html}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}   // Wi-Fi names are written by strangers
 function clearTimers(){timers.forEach(clearInterval);timers=[]}
 function every(ms,fn){var iv=setInterval(fn,ms);timers.push(iv);return iv}
 
@@ -380,7 +381,7 @@ function bars(db){return db>=-60?'▂▄▆█':db>=-70?'▂▄▆':db>=-80?'▂
 function showWifi(){dots(3);
 if(ST&&ST.wifi&&ST.wifi.connected){
 h('<h1>'+t('fTitle')+'</h1><div class="okmark">✓</div>'+
-'<div class="st ok">'+t('connOk')+' ('+(ST.wifi.ssid||'')+')</div>'+
+'<div class="st ok">'+t('connOk')+' ('+esc(ST.wifi.ssid||'')+')</div>'+
 '<button class="pri" onclick="go(\'genset\')">'+t('next')+'</button>'+
 '<button class="ghost" onclick="renderWifiList()">'+t('refresh')+'</button>');return}
 renderWifiList()}
@@ -406,17 +407,16 @@ o.onclick=function(){showWifiPass('',true)};el.appendChild(o)}
 }catch(e){}
 if(tries>=12)clearTimers()};
 poll();every(2000,poll)}
-function showWifiPass(name,sec){clearTimers();
+function showWifiPass(name,sec){clearTimers();wifiPicked=name;wifiSec=sec;
 h(scn('router')+'<h1>'+t('fTitle')+'</h1>'+
-(name?'<p>'+t('passFor')+' <b style="color:var(--txt)">'+name.replace(/</g,'&lt;')+'</b></p>'
+(name?'<p>'+t('passFor')+' <b style="color:var(--txt)">'+esc(name)+'</b></p>'
 :'<label>'+t('wifiName')+'</label><input id="wname" maxlength="32">')+
 (sec?'<input id="wpass" type="password" maxlength="64" placeholder="••••••••">':'')+
-'<button class="pri" onclick="wifiConnect(\''+name.replace(/'/g,"\\'")+'\','+sec+')">'+t('connect')+'</button>'+
+'<button class="pri" onclick="wifiConnect()">'+t('connect')+'</button>'+
 '<button class="ghost" onclick="renderWifiList()">'+t('back')+'</button>')}
-async function wifiConnect(name,sec){
-var n=name||($('wname')?$('wname').value.trim():'');if(!n)return;
-var p=sec&&$('wpass')?$('wpass').value:'';
-wifiPicked=n;
+async function wifiConnect(){
+var n=wifiPicked||($('wname')?$('wname').value.trim():'');if(!n)return;
+var p=$('wpass')?$('wpass').value:'';
 h(scn('router')+'<h1>'+t('fTitle')+'</h1><div class="spin"></div>'+
 '<div class="st warn">'+t('connecting')+'</div>');
 try{await fetch('/api/wifi',{method:'POST',body:JSON.stringify({ssid:n,pass:p})})}catch(e){}
@@ -426,7 +426,7 @@ if(ST&&ST.wifi&&ST.wifi.connected){clearTimers();showWifi();return}
 if(n2>=13){clearTimers();
 h('<h1>'+t('fTitle')+'</h1><div class="okmark" style="background:#3a1d1d;color:var(--bad)">✗</div>'+
 '<div class="st bad">'+t('connFail')+'</div>'+
-'<button class="pri" onclick="showWifiPass(\''+name.replace(/'/g,"\\'")+'\','+sec+')">'+t('retry')+'</button>'+
+'<button class="pri" onclick="showWifiPass(wifiPicked,wifiSec)">'+t('retry')+'</button>'+
 '<button class="ghost" onclick="renderWifiList()">'+t('back')+'</button>')}})}
 function wifiSkipAsk(){clearTimers();
 h('<h1>'+t('fTitle')+'</h1><p style="color:var(--warn)">'+t('skipWarn')+'</p>'+
@@ -511,7 +511,7 @@ if(cur!='done')return;   // left for the fleet form while this was in flight
 if(ST&&ST.remote&&ST.remote.claimed){clearTimers();renderDoneCard()}
 else if(n>=30)clearTimers()})}}
 function renderDoneCard(){
-var dom=ST&&ST.domain?ST.domain.replace(/</g,'&lt;'):'';
+var dom=ST&&ST.domain?esc(ST.domain):'';
 var row=function(name,ok,okTxt,noTxt){
 return name+': <b'+(ok?'':' style="color:var(--mut)"')+'>'+(ok?okTxt:noTxt)+'</b><br>'};
 var r=(ST&&ST.remote)||{};
