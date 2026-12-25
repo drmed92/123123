@@ -21,11 +21,12 @@
 'use strict';
 
 const express = require('express');
-const aedes   = require('aedes')();
 const net     = require('net');
 const fs      = require('fs');
 const path    = require('path');
 const crypto  = require('crypto');
+
+let aedes;                                 // MQTT broker, created in startBroker()
 
 const PORT       = +(process.env.PORT || 8080);
 const MQTT_PORT  = +(process.env.MQTT_PORT || 1883);
@@ -40,14 +41,21 @@ const DATA_FILE  = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 // domain/name/profile/linkPin and the whole domains map are OPTIONAL: devices
 // claimed before these features simply lack them and behave exactly as before.
 let db = { devices: {}, codes: {}, domains: {} };
-try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { /* first run */ }
+try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {
+  // Only a missing file is a first run. Starting empty over a damaged one would
+  // erase every customer at the next save, so stop and let a human restore it.
+  if (e.code !== 'ENOENT') {
+    console.error(`[db] cannot read ${DATA_FILE}: ${e.message}. Restore a backup, see deploy.md.`);
+    process.exit(1);
+  }
+}
 if (!db.devices) db.devices = {};
 if (!db.codes) db.codes = {};
 if (!db.domains) db.domains = {};
 
 function saveDb() {
   const tmp = DATA_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 1), { flush: true });
   fs.renameSync(tmp, DATA_FILE);
 }
 
@@ -72,10 +80,15 @@ const PROFILE_RE = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,23}$/;
 const states = new Map();      // id -> { state: {...}, lastSeen: ms }
 const sseClients = new Map();  // id -> Set(res)
 
+const ONLINE_MS = 90000;       // devices report at least every 60 s
+function isOnline(id) {
+  const e = states.get(id);
+  return !!e && !!e.state && e.state.online === true && Date.now() - e.lastSeen < ONLINE_MS;
+}
 function snapshot(id) {
   const e = states.get(id);
   if (!e) return { online: false, lastSeen: 0 };
-  return { ...e.state, lastSeen: e.lastSeen };
+  return { ...e.state, online: isOnline(id), lastSeen: e.lastSeen };
 }
 
 function pushState(id) {
@@ -86,37 +99,48 @@ function pushState(id) {
 }
 
 /* ------------------------------ MQTT broker ------------------------------- */
-aedes.authenticate = (client, username, password, cb) => {
-  const dev = db.devices[username || ''];
-  const ok = !!dev && !!password && password.toString() === dev.secret;
-  if (ok) client.deviceId = username;
-  cb(null, ok);
-};
+async function startBroker() {
+  const { Aedes } = await import('aedes');
+  aedes = await Aedes.createBroker();
 
-// Each device may only touch er/<its-own-id>/...
-aedes.authorizePublish = (client, packet, cb) => {
-  if (!client) return cb(null);                          // internal publishes
-  if (packet.topic.startsWith(`er/${client.deviceId}/`)) return cb(null);
-  cb(new Error('forbidden'));
-};
-aedes.authorizeSubscribe = (client, sub, cb) => {
-  if (sub.topic.startsWith(`er/${client.deviceId}/`)) return cb(null, sub);
-  cb(new Error('forbidden'));
-};
+  // The client id must be the device id too: the broker drops an older
+  // connection with the same client id, so a stranger could kick a device off.
+  aedes.authenticate = (client, username, password, cb) => {
+    const dev = db.devices[username || ''];
+    const ok = !!dev && !!password && password.toString() === dev.secret && client.id === username;
+    if (ok) client.deviceId = username;
+    cb(null, ok);
+  };
 
-// Cache every state publish (device publishes AND broker-delivered wills).
-aedes.on('publish', (packet) => {
-  const m = /^er\/([^/]+)\/state$/.exec(packet.topic);
-  if (!m) return;
-  try {
-    const state = JSON.parse(packet.payload.toString());
-    states.set(m[1], { state, lastSeen: Date.now() });
-    pushState(m[1]);
-  } catch (e) { /* ignore malformed */ }
-});
+  // Each device may only touch er/<its-own-id>/...
+  aedes.authorizePublish = (client, packet, cb) => {
+    if (!client) return cb(null);                          // internal publishes
+    if (packet.topic.startsWith(`er/${client.deviceId}/`)) return cb(null);
+    cb(new Error('forbidden'));
+  };
+  aedes.authorizeSubscribe = (client, sub, cb) => {
+    if (sub.topic.startsWith(`er/${client.deviceId}/`)) return cb(null, sub);
+    cb(new Error('forbidden'));
+  };
 
-net.createServer(aedes.handle).listen(MQTT_PORT, () =>
-  console.log(`[mqtt] listening on :${MQTT_PORT}`));
+  // Cache every state publish (device publishes AND broker-delivered wills).
+  aedes.on('publish', (packet) => {
+    const m = /^er\/([^/]+)\/state$/.exec(packet.topic);
+    if (!m) return;
+    try {
+      const state = JSON.parse(packet.payload.toString());
+      states.set(m[1], { state, lastSeen: Date.now() });
+      pushState(m[1]);
+    } catch (e) { /* ignore malformed */ }
+  });
+
+  net.createServer(aedes.handle).listen(MQTT_PORT, () =>
+    console.log(`[mqtt] listening on :${MQTT_PORT}`));
+}
+function pubCmd(id, msg) {
+  aedes.publish({ topic: `er/${id}/cmd`, payload: JSON.stringify(msg),
+                  qos: 0, retain: false }, () => {});
+}
 
 /* -------------------------------- HTTP app -------------------------------- */
 const app = express();
@@ -124,33 +148,61 @@ app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');        // Caddy runs on the same box
 app.use(express.json({ limit: '16kb' }));   // IR raw arrays travel through here
 
-// Per-IP rate limit for anything that carries an access code: makes guessing
-// 6-char codes impractical (31^6 combos at 30 tries/min ≈ forever).
-const attempts = new Map();                // ip -> { n, resetAt }
-function rateLimit(req, res, next) {
-  const now = Date.now();
-  let a = attempts.get(req.ip);
-  if (!a || now > a.resetAt) { a = { n: 0, resetAt: now + 60000 }; attempts.set(req.ip, a); }
-  if (++a.n > 30) return res.status(429).send('Too many requests');
-  next();
+// One counter for every limit below: hit() adds one, hitCount() only looks.
+const hits = new Map();                    // key -> { n, resetAt }
+function hitCount(key) {
+  const a = hits.get(key);
+  return a && Date.now() <= a.resetAt ? a.n : 0;
+}
+function hit(key, ms) {
+  if (!hitCount(key)) hits.set(key, { n: 0, resetAt: Date.now() + ms });
+  return ++hits.get(key).n;
 }
 setInterval(() => {                        // don't let the map grow forever
   const now = Date.now();
-  for (const [ip, a] of attempts) if (now > a.resetAt) attempts.delete(ip);
+  for (const [k, a] of hits) if (now > a.resetAt) hits.delete(k);
 }, 300000).unref();
+const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 
-function findByCode(req, res, cb) {
-  const code = String(req.params.code || '').toUpperCase();
-  const id = db.codes[code];
-  if (!id) return setTimeout(() => res.status(404).send('Not found'), 500);
-  cb(id);
+// :code -> req.devId. Only WRONG codes count against the caller's address (30 a
+// minute makes guessing 31^6 codes hopeless): mobile networks put many customers
+// behind one address, so counting normal use would lock them out together.
+function findDevice(req, res, next) {
+  const wrong = `code@${req.ip}`;
+  if (hitCount(wrong) >= 30) return res.status(429).send('Too many requests');
+  const id = db.codes[String(req.params.code || '').toUpperCase()];
+  if (!id) {
+    hit(wrong, MINUTE);
+    return setTimeout(() => res.status(404).send('Not found'), 500);
+  }
+  if (hit(`dev:${id}`, MINUTE) > 120) return res.status(429).send('Too many requests');
+  req.devId = id;
+  next();
 }
+
+// Fleet PIN check, shared by claim and console so neither is a way round the
+// other's limit. Only wrong PINs count: 20 a day per address, 100 a day per fleet.
+function fleetPinError(dom, pin, ip) {     // -> null, 'domain-pin' or 'locked'
+  const mine = `fleet@${ip}`, all = `fleet:${dom}`;
+  if (hitCount(mine) >= 20 || hitCount(all) >= 100) return 'locked';
+  const d = db.domains[dom];
+  if (d && d.pin === pin) return null;
+  hit(mine, DAY);
+  if (d) hit(all, DAY);
+  return 'domain-pin';
+}
+// Anyone may register, so cap how fast one address can fill the database.
+const tooManyNew = (ip) => hit(`new@${ip}`, HOUR) > 100;
 
 /* ---- device claim ---- */
 app.post('/api/claim', (req, res) => {
   const { id, secret } = req.body || {};
   if (!ID_RE.test(id || '') || !SECRET_RE.test(secret || ''))
     return res.status(400).json({ ok: false, error: 'bad-request' });
+
+  const linkPin = req.body.linkPin === undefined ? null : String(req.body.linkPin || '');
+  if (linkPin && !PIN_RE.test(linkPin))
+    return res.status(400).json({ ok: false, error: 'bad-linkpin' });
 
   let dev = db.devices[id];
   if (dev && dev.secret !== secret) {
@@ -159,6 +211,7 @@ app.post('/api/claim', (req, res) => {
   }
   let dirty = false;
   if (!dev) {
+    if (tooManyNew(req.ip)) return res.status(429).json({ ok: false, error: 'rate' });
     dev = { secret, code: genCode(), createdAt: Date.now() };
     db.devices[id] = dev;
     db.codes[dev.code] = id;
@@ -166,38 +219,40 @@ app.post('/api/claim', (req, res) => {
     console.log(`[claim] NEW ${id} -> code ${dev.code}`);
   }
 
-  // Optional domain join. Old firmware omits these fields entirely -> no-op.
-  const dom = String((req.body || {}).domain || '').toLowerCase();
-  const pin = String((req.body || {}).pin || '');
-  if (dom) {
-    if (!DOMAIN_RE.test(dom) || !PIN_RE.test(pin))
-      return res.status(400).json({ ok: false, error: 'bad-domain' });
-    const existing = db.domains[dom];
-    if (existing) {
-      if (existing.pin !== pin)
-        return res.status(403).json({ ok: false, error: 'domain-pin' });
-    } else {
-      db.domains[dom] = { pin, createdAt: Date.now(), library: {} };
-      console.log(`[domain] NEW ${dom}`);
+  // Fleet membership. Firmware that supports it always sends the field ("" = in
+  // no fleet, e.g. after a factory reset); older firmware omits it -> no-op. A
+  // refusal is reported but never stops the claim: the link PIN below must
+  // still be stored.
+  let domainError;
+  if (typeof req.body.domain === 'string') {
+    const dom = req.body.domain.toLowerCase();
+    const pin = String(req.body.pin || '');
+    if (!dom && dev.domain) {
+      console.log(`[domain] ${id} left ${dev.domain}`);
+      delete dev.domain; delete dev.name; delete dev.profile;
+      dirty = true;
+    } else if (dom && dom !== dev.domain) {
+      if (!DOMAIN_RE.test(dom) || !PIN_RE.test(pin)) domainError = 'bad-domain';
+      else if (db.domains[dom]) domainError = fleetPinError(dom, pin, req.ip);
+      else if (tooManyNew(req.ip)) domainError = 'locked';
+      else {
+        db.domains[dom] = { pin, createdAt: Date.now(), library: {} };
+        console.log(`[domain] NEW ${dom}`);
+      }
+      if (!domainError) { dev.domain = dom; dirty = true; console.log(`[domain] ${id} -> ${dom}`); }
     }
-    if (dev.domain !== dom) { dev.domain = dom; console.log(`[domain] ${id} -> ${dom}`); }
-    dirty = true;
   }
 
   // Optional link PIN, gating the personal /r/CODE page against an
   // accidentally-shared code. Firmware that supports it always sends the
-  // field (possibly ""); firmware that doesn't omits it entirely -> no-op,
-  // so an existing PIN set some other way (there isn't one yet, but this
-  // keeps the door open) is never silently cleared by an old device.
-  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'linkPin')) {
-    const lp = String(req.body.linkPin || '');
-    if (lp && !PIN_RE.test(lp))
-      return res.status(400).json({ ok: false, error: 'bad-linkpin' });
-    if ((dev.linkPin || '') !== lp) {
-      dev.linkPin = lp;
-      dirty = true;
-      console.log(`[linkpin] ${id} ${lp ? 'set' : 'cleared'}`);
-    }
+  // field (possibly ""); firmware that doesn't omits it entirely -> no-op.
+  if (linkPin !== null && (dev.linkPin || '') !== linkPin) {
+    dev.linkPin = linkPin;
+    dirty = true;
+    // A new PIN must also shut out browsers that unlocked with the old one.
+    for (const [t, s] of pinSessions) if (s.id === id) pinSessions.delete(t);
+    for (const r of sseClients.get(id) || []) r.end();
+    console.log(`[linkpin] ${id} ${linkPin ? 'set' : 'cleared'}`);
   }
   if (dirty) saveDb();
   // Always hand back an https link on the public domain. Prefer the Host the
@@ -210,6 +265,7 @@ app.post('/api/claim', (req, res) => {
     code: dev.code,
     link: `${base}/r/${dev.code}`,
     mqtt: { host: MQTT_HOST, port: MQTT_PORT },
+    ...(domainError && { domainError }),
   });
 });
 
@@ -239,62 +295,36 @@ setInterval(() => {
   for (const [t, s] of pinSessions) if (now > s.expires) pinSessions.delete(t);
 }, 3600000).unref();
 
-// Failed-unlock lockout, keyed by CODE (not IP) since the code itself is
-// what's protected: 8 wrong tries in 10 min locks that code out for 15 min,
-// regardless of which IP is trying.
-const pinFails = new Map();      // code -> { n, resetAt, lockUntil }
-function pinLockedUntil(code) {
-  const e = pinFails.get(code);
-  return (e && e.lockUntil > Date.now()) ? e.lockUntil : 0;
-}
-function notePinFail(code) {
-  const now = Date.now();
-  let e = pinFails.get(code);
-  if (!e || now > e.resetAt) e = { n: 0, resetAt: now + 600000, lockUntil: 0 };
-  e.n++;
-  if (e.n >= 8) e.lockUntil = now + 900000;
-  pinFails.set(code, e);
-}
-setInterval(() => {
-  const now = Date.now();
-  for (const [c, e] of pinFails) if (now > e.resetAt && now > e.lockUntil) pinFails.delete(c);
-}, 600000).unref();
+// Wrong link PINs are counted per CODE (not IP) since the code itself is what's
+// protected: 8 per 15 minutes, whoever is trying.
+const PIN_TRIES = 8;
 
-function lookupId(code) { return db.codes[String(code || '').toUpperCase()] || null; }
-
-// Gate for state/cmd/events: 404 if the code doesn't exist, 401 if it exists
-// but needs a PIN this browser hasn't unlocked, else attaches req.devId.
+// Gate for state/cmd/events (after findDevice): 401 if the device has a link PIN
+// this browser hasn't unlocked.
 function requireUnlocked(req, res, next) {
-  const id = lookupId(req.params.code);
-  if (!id) return setTimeout(() => res.status(404).send('Not found'), 500);
-  const dev = db.devices[id];
-  if (!dev.linkPin) { req.devId = id; return next(); }
+  const id = req.devId, dev = db.devices[id];
+  if (!dev.linkPin) return next();
   const token = parseCookies(req)['erpin_' + dev.code];
   const sess = token && pinSessions.get(token);
-  if (sess && sess.id === id && Date.now() < sess.expires) { req.devId = id; return next(); }
+  if (sess && sess.id === id && Date.now() < sess.expires) return next();
   res.status(401).json({ ok: false, error: 'pin-required' });
 }
 
-app.get('/r/:code', rateLimit, (req, res) => {
-  findByCode(req, res, () =>
-    res.sendFile(path.join(__dirname, 'public', 'remote.html')));
-});
+app.get('/r/:code', findDevice, (req, res) =>
+  res.sendFile(path.join(__dirname, 'public', 'remote.html')));
 
 // Submit the link PIN; on success sets a cookie this browser reuses for 30
 // days. A no-op success if the device has no PIN set.
-app.post('/api/r/:code/unlock', rateLimit, (req, res) => {
-  const id = lookupId(req.params.code);
-  if (!id) return setTimeout(() => res.status(404).send('Not found'), 500);
-  const dev = db.devices[id];
+app.post('/api/r/:code/unlock', findDevice, (req, res) => {
+  const id = req.devId, dev = db.devices[id], tries = `pin:${dev.code}`;
   if (!dev.linkPin) return res.json({ ok: true });
-  const lockUntil = pinLockedUntil(dev.code);
-  if (lockUntil) return res.status(429).json({ ok: false, error: 'locked', retryAt: lockUntil });
+  if (hitCount(tries) >= PIN_TRIES) return res.status(429).json({ ok: false, error: 'locked' });
   const pin = String((req.body || {}).pin || '');
   if (pin !== dev.linkPin) {
-    notePinFail(dev.code);
+    hit(tries, 15 * MINUTE);
     return setTimeout(() => res.status(403).json({ ok: false, error: 'bad-pin' }), 400);
   }
-  pinFails.delete(dev.code);
+  hits.delete(tries);
   const token = crypto.randomBytes(24).toString('base64url');
   pinSessions.set(token, { id, expires: Date.now() + PIN_SESSION_MS });
   const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
@@ -303,7 +333,7 @@ app.post('/api/r/:code/unlock', rateLimit, (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/r/:code/state', rateLimit, requireUnlocked, (req, res) => {
+app.get('/api/r/:code/state', findDevice, requireUnlocked, (req, res) => {
   res.json(snapshot(req.devId));
 });
 
@@ -311,19 +341,24 @@ app.get('/api/r/:code/state', rateLimit, requireUnlocked, (req, res) => {
 // full action {a:...} mirroring the device API (send/genset/time/sched_add/
 // sched_del) so the personal link has portal parity. Wi-Fi is intentionally
 // not relayable (see firmware note). The device validates everything.
+// The firmware refuses more than MAX_SCHED schedules; say so instead of "saved".
+const MAX_SCHED = 20;
+const schedFull = (id) => (states.get(id).state.schedules || []).length >= MAX_SCHED;
 const ACTIONS = ['send', 'genset', 'time', 'sched_add', 'sched_del', 'led'];
-app.post('/api/r/:code/cmd', rateLimit, requireUnlocked, (req, res) => {
+app.post('/api/r/:code/cmd', findDevice, requireUnlocked, (req, res) => {
   const body = req.body || {};
   let msg = null;
   if (typeof body.a === 'string' && ACTIONS.includes(body.a)) msg = body;
-  else if (BTNS.includes(String(body.btn || ''))) msg = { a: 'send', btn: body.btn };
+  else if (BTNS.includes(body.btn)) msg = { a: 'send', btn: body.btn };
   if (!msg) return res.status(400).json({ ok: false });
-  aedes.publish({ topic: `er/${req.devId}/cmd`, payload: JSON.stringify(msg),
-                  qos: 0, retain: false }, () => {});
+  // Commands are not queued: one sent to an offline device is simply gone.
+  if (!isOnline(req.devId)) return res.status(409).json({ ok: false, error: 'offline' });
+  if (msg.a === 'sched_add' && schedFull(req.devId)) return res.status(409).json({ ok: false, error: 'full' });
+  pubCmd(req.devId, msg);
   res.json({ ok: true });
 });
 
-app.get('/api/r/:code/events', rateLimit, requireUnlocked, (req, res) => {
+app.get('/api/r/:code/events', findDevice, requireUnlocked, (req, res) => {
   const id = req.devId;
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
@@ -338,36 +373,14 @@ app.get('/api/r/:code/events', rateLimit, requireUnlocked, (req, res) => {
 });
 
 /* =============================== fleet console ============================ */
-// Console auth is a fleet master key, so guessing must be slow. Allow a burst
-// of 20 attempts per IP, then hard-throttle to a trickle.
-const domTries = new Map();               // ip -> { n, resetAt }
-function consoleLimit(req, res, next) {
-  const now = Date.now();
-  let a = domTries.get(req.ip);
-  if (!a || now > a.resetAt) { a = { n: 0, resetAt: now + 600000 }; domTries.set(req.ip, a); }
-  a.n++;
-  if (a.n > 20 && a.n % 5 !== 0) {        // after 20, only 1 in 5 gets through
-    return setTimeout(() => res.status(429).json({ ok: false, error: 'rate' }), 1000);
-  }
-  next();
-}
-setInterval(() => {
-  const now = Date.now();
-  for (const [ip, a] of domTries) if (now > a.resetAt) domTries.delete(ip);
-}, 600000).unref();
-
 // Validate {domain,pin} in the body; on success call cb(domainName, domainObj).
 function authDomain(req, res, cb) {
   const dom = String((req.body || {}).domain || '').toLowerCase();
   const pin = String((req.body || {}).pin || '');
-  const d = db.domains[dom];
-  if (!d || d.pin !== pin)
-    return setTimeout(() => res.status(403).json({ ok: false, error: 'auth' }), 500);
-  cb(dom, d);
-}
-function pubCmd(id, msg) {
-  aedes.publish({ topic: `er/${id}/cmd`, payload: JSON.stringify(msg),
-                  qos: 0, retain: false }, () => {});
+  const err = fleetPinError(dom, pin, req.ip);
+  if (err === 'locked') return res.status(429).json({ ok: false, error: 'rate' });
+  if (err) return setTimeout(() => res.status(403).json({ ok: false, error: 'auth' }), 500);
+  cb(dom, db.domains[dom]);
 }
 // Codes in `list` that belong to this domain -> device ids.
 function domainDeviceIds(dom, list) {
@@ -378,23 +391,19 @@ function domainDeviceIds(dom, list) {
   }
   return out;
 }
-const ONLINE_MS = 90000;                  // state fresher than this = online
-
 app.get('/console', (req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'console.html')));
 
 // List the domain's devices + profiles.
-app.post('/api/console/list', consoleLimit, (req, res) => authDomain(req, res, (dom, d) => {
-  const now = Date.now();
+app.post('/api/console/list', (req, res) => authDomain(req, res, (dom, d) => {
   const devices = [];
   for (const [id, dev] of Object.entries(db.devices)) {
     if (dev.domain !== dom) continue;
     const e = states.get(id);
-    const online = !!e && (now - e.lastSeen) < ONLINE_MS;
     devices.push({
       code: dev.code, name: dev.name || '', profile: dev.profile || '',
       lastAction: (e && e.state && e.state.lastAction) || 'unknown',
-      online, lastSeen: e ? e.lastSeen : 0,
+      online: isOnline(id), lastSeen: e ? e.lastSeen : 0,
     });
   }
   devices.sort((a, b) => (a.name || a.code).localeCompare(b.name || b.code));
@@ -402,7 +411,7 @@ app.post('/api/console/list', consoleLimit, (req, res) => authDomain(req, res, (
 }));
 
 // Rename / renumber a device (room label).
-app.post('/api/console/name', consoleLimit, (req, res) => authDomain(req, res, (dom) => {
+app.post('/api/console/name', (req, res) => authDomain(req, res, (dom) => {
   const ids = domainDeviceIds(dom, [req.body.code]);
   if (!ids.length) return res.status(404).json({ ok: false });
   db.devices[ids[0]].name = String(req.body.name || '').slice(0, 32);
@@ -411,16 +420,16 @@ app.post('/api/console/name', consoleLimit, (req, res) => authDomain(req, res, (
 }));
 
 // Batch command: fan out a=send to the selected devices.
-app.post('/api/console/cmd', consoleLimit, (req, res) => authDomain(req, res, (dom) => {
+app.post('/api/console/cmd', (req, res) => authDomain(req, res, (dom) => {
   const btn = String(req.body.btn || '');
   if (!BTNS.includes(btn)) return res.status(400).json({ ok: false });
-  const ids = domainDeviceIds(dom, req.body.codes);
+  const ids = domainDeviceIds(dom, req.body.codes).filter(isOnline);
   for (const id of ids) pubCmd(id, { a: 'send', btn });
   res.json({ ok: true, sent: ids.length });
 }));
 
 // Batch schedule: fan out a=sched_add to the selected devices.
-app.post('/api/console/schedule', consoleLimit, (req, res) => authDomain(req, res, (dom) => {
+app.post('/api/console/schedule', (req, res) => authDomain(req, res, (dom) => {
   const action = String(req.body.action || '');
   if (!BTNS.includes(action)) return res.status(400).json({ ok: false });
   const days = (Array.isArray(req.body.days) ? req.body.days : [])
@@ -428,35 +437,36 @@ app.post('/api/console/schedule', consoleLimit, (req, res) => authDomain(req, re
   if (!days.length) return res.status(400).json({ ok: false, error: 'days' });
   const msg = { a: 'sched_add', action, hour: (req.body.hour | 0),
                 min: (req.body.min | 0), days };
-  const ids = domainDeviceIds(dom, req.body.codes);
+  const ids = domainDeviceIds(dom, req.body.codes).filter((id) => isOnline(id) && !schedFull(id));
   for (const id of ids) pubCmd(id, msg);
   res.json({ ok: true, sent: ids.length });
 }));
 
 // Assign a stored profile to devices: they fetch the codes over HTTP.
-app.post('/api/console/assign', consoleLimit, (req, res) => authDomain(req, res, (dom, d) => {
+app.post('/api/console/assign', (req, res) => authDomain(req, res, (dom, d) => {
   const profile = String(req.body.profile || '');
   if (!(d.library && d.library[profile])) return res.status(404).json({ ok: false });
-  const ids = domainDeviceIds(dom, req.body.codes);
+  const ids = domainDeviceIds(dom, req.body.codes).filter(isOnline);
   for (const id of ids) { db.devices[id].profile = profile; pubCmd(id, { a: 'profile', name: profile }); }
   saveDb();
   res.json({ ok: true, sent: ids.length });
 }));
 
 // Ask one device to (re)record a button into a profile.
-app.post('/api/console/record', consoleLimit, (req, res) => authDomain(req, res, (dom, d) => {
+app.post('/api/console/record', (req, res) => authDomain(req, res, (dom, d) => {
   const profile = String(req.body.profile || '');
   const btn = String(req.body.btn || '');
   if (!PROFILE_RE.test(profile) || !BTNS.includes(btn)) return res.status(400).json({ ok: false });
   const ids = domainDeviceIds(dom, [req.body.code]);
   if (!ids.length) return res.status(404).json({ ok: false });
+  if (!isOnline(ids[0])) return res.status(409).json({ ok: false, error: 'offline' });
   if (!d.library[profile]) { d.library[profile] = {}; saveDb(); }   // reserve the name
   pubCmd(ids[0], { a: 'record', profile, btn });
   res.json({ ok: true });
 }));
 
 // Delete a stored profile from the domain library.
-app.post('/api/console/profile_del', consoleLimit, (req, res) => authDomain(req, res, (dom, d) => {
+app.post('/api/console/profile_del', (req, res) => authDomain(req, res, (dom, d) => {
   const profile = String(req.body.profile || '');
   if (d.library && d.library[profile]) { delete d.library[profile]; saveDb(); }
   res.json({ ok: true });
@@ -503,4 +513,5 @@ app.get('/healthz', (req, res) => res.send('ok'));
 app.get('/', (req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-app.listen(PORT, () => console.log(`[http] listening on :${PORT}  base ${BASE_URL}`));
+startBroker().then(() =>
+  app.listen(PORT, () => console.log(`[http] listening on :${PORT}  base ${BASE_URL}`)));
