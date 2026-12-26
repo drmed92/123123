@@ -24,8 +24,9 @@
        and replays them on schedule or on demand.
 
    Wiring (change the two pin #defines if you moved them):
-     IR LED  -> D2 (GPIO4)  via 2N2222: GPIO4 -> ~220R -> base, emitter->GND,
-                collector -> LED cathode, LED anode -> +3V3 through ~100R.
+     IR LED  -> D6 (GPIO12) via 2N2222: D6 -> base, emitter -> GND, collector
+                -> LED short leg, LED long leg -> 3V3. Earlier units use D2
+                instead of D6; the firmware drives both.
      VS1838B -> OUT to D5 (GPIO14), VCC 3V3, GND.
    ============================================================================ */
 
@@ -46,7 +47,8 @@
 
 
 /* ----------------------------- USER SETTINGS ----------------------------- */
-#define IR_TX_PIN   D2        // GPIO4  -> transistor base
+#define IR_TX_PIN   D6        // GPIO12 -> transistor base (soldering jig: legs straight to the pins)
+#define IR_TX_PIN2  D2        // GPIO4  -> the same on earlier, wired units. Both are always driven.
 #define IR_RX_PIN   D5        // GPIO14 -> VS1838B OUT
 
 const char*  AP_SSID_BASE = "ERemote";     // actual SSID gets a per-device suffix
@@ -109,7 +111,7 @@ const uint16_t kMinFrameLen       = 12;     // ignore bursts shorter than this
                                             // any longer frame is recorded raw
                                             // and stops the window immediately
 IRrecv irrecv(IR_RX_PIN, kCaptureBufferSize, kTimeout, true);
-IRsend irsend(IR_TX_PIN);
+IRsend irsend(IR_TX_PIN), irsend2(IR_TX_PIN2);
 decode_results results;
 
 // Web
@@ -305,6 +307,7 @@ bool sendIR(const String& b){
   uint16_t* buf=new (std::nothrow) uint16_t[len]; if(!buf) return false;
   uint16_t i=0; for(JsonVariant v:a) buf[i++]=v.as<uint16_t>();
   irsend.sendRaw(buf,len,freq);
+  irsend2.sendRaw(buf,len,freq);   // a unit has a LED on only one of the two pins
   delete[] buf; return true;
 }
 
@@ -1007,7 +1010,7 @@ void setup(){
 
   connectSTA();
 
-  irsend.begin();
+  irsend.begin(); irsend2.begin();
   ledInit();
   irrecv.setTolerance(kTolerancePct);
   irrecv.enableIRIn();

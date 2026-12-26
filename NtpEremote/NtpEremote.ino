@@ -13,8 +13,8 @@
    *** REQUIRED WIRING FOR DEEP-SLEEP WAKE ***
      GPIO16 (D0) --- RST      (the on-board RST *button* does NOT do this;
                                the timer wake pulses RST through this wire)
-     IR LED  -> GPIO4  via 2N2222 (GPIO4 -> ~220R -> base, emitter->GND,
-                collector -> LED cathode, LED anode -> +3V3 through ~100R)
+     IR LED  -> GPIO12 (D6) via 2N2222: D6 -> base, emitter->GND, collector ->
+                LED short leg, LED long leg -> 3V3. Earlier units use D2.
      VS1838B -> OUT to GPIO14, VCC 3V3, GND
    Without the GPIO16->RST wire the device will sleep and never wake.
 
@@ -51,7 +51,8 @@
 #include <time.h>
 
 /* ----------------------------- USER SETTINGS ----------------------------- */
-#define IR_TX_PIN   D2        // GPIO4  -> transistor base   (bare ESP-12: 4)
+#define IR_TX_PIN   D6        // GPIO12 -> transistor base (soldering jig: legs straight to the pins)
+#define IR_TX_PIN2  D2        // GPIO4  -> the same on earlier, wired units. Both are always driven.
 #define IR_RX_PIN   D5        // GPIO14 -> VS1838B OUT       (bare ESP-12: 14)
 
 const char*  AP_SSID_BASE = "NtEremote";   // + 2 per-device chars
@@ -87,7 +88,7 @@ const uint8_t  kTimeout           = 50;
 const uint8_t  kTolerancePct      = 35;
 const uint16_t kMinFrameLen       = 12;
 IRrecv irrecv(IR_RX_PIN, kCaptureBufferSize, kTimeout, true);
-IRsend irsend(IR_TX_PIN);
+IRsend irsend(IR_TX_PIN), irsend2(IR_TX_PIN2);
 decode_results results;
 
 ESP8266WebServer server(80);
@@ -186,6 +187,7 @@ bool sendIR(const String& b){
   uint16_t* buf=new (std::nothrow) uint16_t[len]; if(!buf) return false;
   uint16_t i=0; for(JsonVariant v:a) buf[i++]=v.as<uint16_t>();
   irsend.sendRaw(buf,len,freq);
+  irsend2.sendRaw(buf,len,freq);   // a unit has a LED on only one of the two pins
   delete[] buf; return true;
 }
 // Fire a scheduled/manual action, honouring the ECO-needs-power-on chain.
@@ -507,7 +509,7 @@ void setup(){
   setenv("TZ","UTC0",1); tzset();   // we store Baghdad wall-clock epoch directly
   if(!LittleFS.begin()){ LittleFS.format(); LittleFS.begin(); }
   loadCfg();
-  irsend.begin();
+  irsend.begin(); irsend2.begin();
   ledInit();
 
   { char sx[8]; snprintf(sx,sizeof(sx),"%02X",ESP.getChipId()&0xFF);

@@ -66,8 +66,9 @@ expect ~1–2 mA idle regardless.
 ```
 GPIO16 (D0) ── RST        REQUIRED: the timer wake pulses RST through this wire.
                           Without it the device sleeps and never wakes.
-IR LED  ── GPIO4 (D2) via 2N2222   (GPIO4 → ~220Ω → base, emitter → GND,
-                                    collector → LED cathode, anode → +3V3 via ~100Ω)
+IR LED  ── GPIO12 (D6) via 2N2222  (D6 → base, emitter → GND, collector → LED
+                                    short leg, LED long leg → 3V3; earlier units use
+                                    D2 instead of D6, the firmware drives both)
 VS1838B ── OUT → GPIO14 (D5), VCC 3V3, GND
 LED     ── on-board GPIO2 (heartbeat after each IR send; optional)
 ```
