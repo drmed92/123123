@@ -116,7 +116,7 @@ border:1px solid var(--line);color:var(--txt);padding:12px 18px;border-radius:12
 </div><div id="toast"></div><script>
 var D={
 en:{console:'Console',logout:'Log out',loginT:'Enter your domain',domain:'Domain name',pin:'4-digit PIN',
-enter:'Enter',authErr:'Wrong domain or PIN.',rateErr:'Too many tries — wait a minute.',neterr:'Connection error.',
+enter:'Enter',authErr:'Wrong domain or PIN.',rateErr:'Too many wrong tries — try again later.',neterr:'Connection error.',
 devices:'Devices',selAll:'Select all',bOn:'ON',bEco:'ECO',bOff:'OFF',
 empty:'No devices in this domain yet. Add one during its setup wizard.',
 schedT:'Batch schedule',schedNote:'Adds this schedule to every selected device.',
@@ -126,7 +126,7 @@ recNew:'Record a new profile button',recBtn:'Record on device',assign:'Assign',d
 sent:'Sent to {n} device(s).',saved:'Saved.',recAsk:'Point the AC remote at that device and press the button now.',
 online:'online',offline:'offline',lang:'عربي',dayS:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']},
 ar:{console:'لوحة التحكم',logout:'خروج',loginT:'أدخل نطاقك',domain:'اسم النطاق',pin:'رمز من ٤ أرقام',
-enter:'دخول',authErr:'نطاق أو رمز خاطئ.',rateErr:'محاولات كثيرة — انتظر دقيقة.',neterr:'خطأ في الاتصال.',
+enter:'دخول',authErr:'نطاق أو رمز خاطئ.',rateErr:'محاولات خاطئة كثيرة — حاول لاحقاً.',neterr:'خطأ في الاتصال.',
 devices:'الأجهزة',selAll:'تحديد الكل',bOn:'تشغيل',bEco:'اقتصادي',bOff:'إطفاء',
 empty:'لا توجد أجهزة في هذا النطاق بعد. أضِف جهازاً أثناء معالج إعداده.',
 schedT:'جدولة جماعية',schedNote:'تضيف هذه الجدولة لكل جهاز محدد.',
@@ -147,7 +147,9 @@ $('lang').textContent=t('lang');renderDays();render()}
 async function api(path,extra){
 var body=Object.assign({domain:DOM,pin:PIN},extra||{});
 var r=await fetch('/api/console/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-if(r.status===429)throw'rate'; if(r.status===403)throw'auth'; return r.json()}
+if(r.status===429)throw'rate'; if(r.status===403)throw'auth'; if(r.status===409)throw'offline'; if(!r.ok)throw'err'; return r.json()}
+// every button calls api() without its own catch: always say why nothing happened
+window.onunhandledrejection=function(e){toast(t({rate:'rateErr',auth:'authErr',offline:'offline'}[e.reason]||'neterr'))};
 
 async function login(){
 DOM=$('i_dom').value.trim().toLowerCase();PIN=$('i_pin').value.trim();
@@ -157,7 +159,7 @@ try{await refresh();
 try{localStorage.setItem('erd',DOM);localStorage.setItem('erp',PIN)}catch(e){}
 $('login').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');
 $('domlabel').textContent='· '+DOM;
-if(poll)clearInterval(poll);poll=setInterval(refresh,4000);
+if(poll)clearInterval(poll);poll=setInterval(function(){refresh().catch(function(){})},4000);
 }catch(x){$('loginerr').textContent=x=='rate'?t('rateErr'):x=='auth'?t('authErr'):t('neterr')}}
 function logout(){if(poll)clearInterval(poll);DOM='';PIN='';
 try{localStorage.removeItem('erd');localStorage.removeItem('erp')}catch(e){}

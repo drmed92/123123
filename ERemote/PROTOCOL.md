@@ -25,31 +25,47 @@ hijack (see below).
 Request body:
 
 ```json
-{ "id": "d9a3b7c", "secret": "<32 hex>", "fw": "1.0" }
+{ "id": "d9a3b7c", "secret": "<32 hex>", "fw": "1.0",
+  "linkPin": "", "domain": "bldg1", "pin": "1234" }
 ```
+
+`linkPin` (optional 4-digit string, `""` = none) is sent on every claim by
+firmware that supports it, even when empty — see "Link PIN" below.
+`domain`/`pin` work the same way: `""` means "in no fleet", so a factory
+reset takes the device out of its old fleet. Firmware that predates a field
+simply omits it, which the server treats as "leave whatever's already stored
+alone," never as "clear it."
 
 Responses:
 
 - `200` `{ "ok": true, "code": "K7M3Q9", "link": "https://host/r/K7M3Q9",
   "mqtt": { "host": "host-or-ip", "port": 1883 } }` — new device registered,
   or an already-known device re-claiming with its correct secret (idempotent;
-  same code returned every time).
+  same code returned every time). If the fleet was refused the claim still
+  succeeds and carries `"domainError"`: `domain-pin` (wrong PIN), `locked`
+  (too many wrong PINs) or `bad-domain`. The device then forgets that fleet
+  and the wizard shows the reason.
 - `403` `{ "ok": false, "error": "secret-mismatch" }` — id exists with a
   different secret. The rightful device keeps its registration; a fresh
   device flashed with a reused chip id cannot take over. Admin can delete
   the stale record (see server/deploy.md) to allow re-registration.
-- `400` — malformed id/secret.
+- `400` — malformed id/secret/link PIN.
+- `429` — more than 100 new registrations from one address in an hour.
 
-The device retries the claim every 60 s until it gets a 200, then never
-claims again (identity stored in EEPROM).
+The device retries the claim every 60 s until it gets a 200, then claims once
+per boot and whenever the fleet or link PIN changes.
+
+Wrong fleet PINs are limited across claim and console together: 20 a day per
+address, 100 a day per fleet. Devices already in the fleet are not affected.
 
 ## MQTT (device ↔ broker on the server, port 1883)
 
-- Username: device id. Password: device secret. The broker's authorizer
+- Client id and username: device id. Password: device secret. The broker's authorizer
   restricts each device to its own topics: `er/<username>/#`.
 - `er/<id>/cmd` — server → device. Payload `{"btn":"on"}` (or bare
   `on`/`off`/`eco`). Device validates the button and that an IR code is
-  recorded, then transmits immediately.
+  recorded, then transmits immediately. Commands are never queued: the server
+  refuses them while the device is offline.
 - `er/<id>/state` — device → server, **retained**. Published on connect, on
   any change (code recorded, genset appear/disappear, command executed) and
   at least every 60 s:
@@ -61,16 +77,37 @@ claims again (identity stored in EEPROM).
   "rssi": -61 }
 ```
 
+  The message must fit the firmware's 2048-byte MQTT buffer, which is why a
+  device holds at most 20 schedules.
+
 - LWT: the device registers a retained will `{"online":false}` on its state
   topic, so the server (and web page) see the device drop within the
   keepalive window even on power loss.
 
 ## Web page (browser ↔ server, HTTPS via Caddy)
 
-- `GET /r/<code>` — the control page (404 for unknown codes; heavily
-  rate-limited per IP to make 6-char code guessing impractical).
+- `GET /r/<code>` — the control page (404 for unknown codes; 30 wrong codes
+  a minute block the address, which makes guessing impractical). Always
+  served regardless of link PIN — the page's own JS handles the gate.
 - `GET /api/r/<code>/state` — latest cached state + `lastSeen` (ms since
-  epoch) or `online:false` if never seen.
-- `POST /api/r/<code>/cmd` body `{"btn":"on"}` — publish to the device.
-- `GET /api/r/<code>/events` — Server-Sent Events stream; each event is the
-  same JSON as `/state`, pushed whenever the device publishes.
+  epoch) or `online:false` if never seen. `401 {"error":"pin-required"}`
+  if the device has a link PIN set and this browser hasn't unlocked it.
+- `POST /api/r/<code>/cmd` body `{"btn":"on"}` (or `{"a":...}`, see the
+  action set in `app.js`) — publish to the device. Same 401 gate as state.
+  `409` if it was not sent: `{"error":"offline"}` or `{"error":"full"}` (20
+  schedules).
+- `GET /api/r/<code>/events` — Server-Sent Events stream; same JSON as
+  `/state`, pushed whenever the device publishes. Same 401 gate.
+
+## Link PIN (optional, protects `/r/<code>`)
+
+Because a device's code/link survives factory reset by design (so it never
+changes for the customer), an accidentally-shared code has no code-side fix.
+An optional 4-digit PIN, set from the wizard or the portal, is the remedy:
+
+- `POST /api/r/<code>/unlock` body `{"pin":"1234"}` — on match, sets an
+  httpOnly cookie (`erpin_<code>`, 30 days) this browser then sends
+  automatically to state/cmd/events. `200 {"ok":true}` immediately if the
+  device has no PIN set (nothing to unlock). `403` on a wrong PIN, `429`
+  after 8 wrong attempts within 15 minutes (tracked per code across all IPs,
+  not per IP). Changing the PIN logs out every browser that used the old one.

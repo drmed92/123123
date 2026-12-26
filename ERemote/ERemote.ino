@@ -10,7 +10,7 @@
        pick home Wi-Fi from a scanned list, optional genset setup, done.
        Also reachable later from the portal via /?setup=1.
      - Normal boot -> serves the full control portal (portal_html.h, in flash).
-     - Always AP+STA: open AP "ERemote" for the phone; STA joins the router
+     - Always AP+STA: AP "ERemoteXX" for the phone; STA joins the router
        (entered in the portal) for NTP time + internet.
      - Portal address on the AP: http://4.4.4.4  (chosen because it's short
        and easy to tell customers to type when the captive popup doesn't show).
@@ -24,8 +24,9 @@
        and replays them on schedule or on demand.
 
    Wiring (change the two pin #defines if you moved them):
-     IR LED  -> D2 (GPIO4)  via 2N2222: GPIO4 -> ~220R -> base, emitter->GND,
-                collector -> LED cathode, LED anode -> +3V3 through ~100R.
+     IR LED  -> D6 (GPIO12) via 2N2222: D6 -> base, emitter -> GND, collector
+                -> LED short leg, LED long leg -> 3V3. Earlier units use D2
+                instead of D6; the firmware drives both.
      VS1838B -> OUT to D5 (GPIO14), VCC 3V3, GND.
    ============================================================================ */
 
@@ -46,11 +47,11 @@
 
 
 /* ----------------------------- USER SETTINGS ----------------------------- */
-#define IR_TX_PIN   D2        // GPIO4  -> transistor base
+#define IR_TX_PIN   D6        // GPIO12 -> transistor base (soldering jig: legs straight to the pins)
+#define IR_TX_PIN2  D2        // GPIO4  -> the same on earlier, wired units. Both are always driven.
 #define IR_RX_PIN   D5        // GPIO14 -> VS1838B OUT
 
 const char*  AP_SSID_BASE = "ERemote";     // actual SSID gets a per-device suffix
-const char*  AP_PASS      = "88888888";    // WPA2; easy default, keeps neighbors out
 const uint8_t AP_CHANNEL  = 6;
 
 // ---- Remote access (cloud) ----
@@ -68,6 +69,7 @@ const uint32_t STATE_HEARTBEAT_MS = 60000;   // republish state at least this of
 // drop toward 10 if you want a weaker AP, but STA range to your router drops too.
 const float  WIFI_TX_POWER = 17.0;
 
+const uint8_t  MAX_SCHED         = 20;     // more would not fit the MQTT buffer (see setup)
 const uint32_t BOOT_GRACE_MS     = 8000;   // no *scheduled* send this soon after boot
 
 // AP lifecycle. The hotspot (http://4.4.4.4) stays up during setup and for
@@ -109,7 +111,7 @@ const uint16_t kMinFrameLen       = 12;     // ignore bursts shorter than this
                                             // any longer frame is recorded raw
                                             // and stops the window immediately
 IRrecv irrecv(IR_RX_PIN, kCaptureBufferSize, kTimeout, true);
-IRsend irsend(IR_TX_PIN);
+IRsend irsend(IR_TX_PIN), irsend2(IR_TX_PIN2);
 decode_results results;
 
 // Web
@@ -134,6 +136,7 @@ struct Identity {
   uint8_t  claimed;
 } ident;
 String devId;            // "d" + chip id in hex; MQTT username + topic segment
+String   apPass;                 // 8 digits, different on every device, set in setup()
 String apSsid = "ERemote"; // "ERemote" + 2 per-device chars, set in setup()
 
 // Config held in RAM
@@ -152,6 +155,12 @@ struct Config {
   // Optional fleet domain: joined during setup, sent with the claim so the
   // server groups this device. Empty = standalone (unchanged behaviour).
   String domainName = "", domainPin = "";
+  // Optional 4-digit PIN gating the personal /r/CODE link. The device keeps
+  // its code/link across factory reset by design (link-for-life), so this is
+  // the remedy if a code is ever shared by mistake: empty = no extra gate
+  // (unchanged behaviour); set = the server won't show state/accept commands
+  // on the link until the PIN is entered once per browser.
+  String linkPin = "";
 } cfg;
 
 // Runtime state
@@ -161,7 +170,7 @@ bool     apOn          = true;
 uint32_t bootMillis    = 0;
 uint32_t staConnectedAt= 0;
 uint32_t staBeginAt    = 0;      // last WiFi.begin(); scans pause while associating
-uint32_t linkShownAt   = 0;      // first moment the device was online (link shown)
+uint32_t linkShownAt   = 0;      // setup finished AND online (link shown); 0 = not yet
 uint32_t lastServerOk  = 0;      // last time MQTT was connected (server reachable)
 int      lastSchedKey  = -1;
 
@@ -174,6 +183,7 @@ bool     lastCapOvf    = false;
 uint16_t capSeq        = 0;      // ++ on every saved capture; UI detects a NEW one
 String   lastAction    = "unknown";  // last IR command sent (for the fleet console dot)
 String   uploadProfile = "";     // when set, next capture is uploaded to this profile
+String   domainErr     = "";     // fleet join: "" ok/none, "pending", or the server's refusal
 String   fetchProfile  = "";     // when set, a task fetches+adopts this profile
 String   pendingSend   = "";     // queued transmit (non-blocking delay)
 uint32_t sendAt        = 0;
@@ -245,6 +255,7 @@ String irPath(const String& b){ return "/ir_"+b+".json"; }
 
 String posixTZ(const String& tz){
   if (tz == "Asia/Dubai") return "<+04>-4";   // GMT+4
+  if (tz == "Asia/Seoul") return "<+09>-9";   // GMT+9 (Korea/Japan), no DST
   return "<+03>-3";                            // Baghdad/Kuwait/Riyadh/Istanbul, no DST
 }
 
@@ -262,6 +273,7 @@ void saveConfig(){
   d["gsSsid"]=cfg.gsSsid; d["gsDelay"]=cfg.gsDelay; d["gsChannel"]=cfg.gsChannel;
   d["ecoOn"]=cfg.ecoNeedsOn; d["ledOn"]=cfg.ledEnabled;
   d["dom"]=cfg.domainName; d["pin"]=cfg.domainPin;
+  d["lpin"]=cfg.linkPin;
   File f=LittleFS.open("/config.json","w"); if(f){ serializeJson(d,f); f.close(); }
 }
 void loadConfig(){
@@ -273,6 +285,7 @@ void loadConfig(){
     cfg.gsChannel=d["gsChannel"]|6; cfg.ecoNeedsOn=d["ecoOn"]|false;
     cfg.ledEnabled=d["ledOn"]|true;
     cfg.domainName=d["dom"]|""; cfg.domainPin=d["pin"]|"";
+    cfg.linkPin=d["lpin"]|"";
     provisioned=true;
   }
   f.close();
@@ -294,6 +307,7 @@ bool sendIR(const String& b){
   uint16_t* buf=new (std::nothrow) uint16_t[len]; if(!buf) return false;
   uint16_t i=0; for(JsonVariant v:a) buf[i++]=v.as<uint16_t>();
   irsend.sendRaw(buf,len,freq);
+  irsend2.sendRaw(buf,len,freq);   // a unit has a LED on only one of the two pins
   delete[] buf; return true;
 }
 
@@ -373,7 +387,7 @@ void startAP(){
   // browser when the automatic captive popup doesn't appear.
   IPAddress apIP(4,4,4,4);
   WiFi.softAPConfig(apIP, apIP, IPAddress(255,255,255,0));
-  WiFi.softAP(apSsid.c_str(), AP_PASS, AP_CHANNEL);
+  WiFi.softAP(apSsid.c_str(), apPass.c_str(), AP_CHANNEL);
   dnsServer.setTTL(0);                          // don't let phones cache answers
   dnsServer.start(DNS_PORT, "*", apIP);         // every hostname -> us
   apOn=true;
@@ -389,12 +403,12 @@ void stopAP(){
 }
 void manageAP(){
   bool reachable = mqtt.connected();
-  if(reachable){ lastServerOk=millis(); if(linkShownAt==0) linkShownAt=millis(); }
+  if(reachable){ lastServerOk=millis(); if(linkShownAt==0 && provisioned) linkShownAt=millis(); }
 
   // Not set up yet: always keep the AP so the customer can run the wizard.
   if(!ident.claimed){ if(!apOn) startAP(); return; }
 
-  bool grace = linkShownAt && millis()-linkShownAt < AP_GRACE_AFTER_LINK;
+  bool grace = linkShownAt==0 || millis()-linkShownAt < AP_GRACE_AFTER_LINK;
   bool unreachable = (lastServerOk==0) || (millis()-lastServerOk > SERVER_UNREACH_TO_AP);
 
   if(grace || unreachable){ if(!apOn) startAP(); }   // reading window, or offline
@@ -448,6 +462,7 @@ void handleInit(){                       // first-boot provisioning
   if(!LittleFS.exists("/config.json")) saveConfig();
   if(!LittleFS.exists("/sched.json")){ JsonDocument d; d.to<JsonArray>(); writeSched(d); }
   provisioned=true;
+  linkShownAt=0;                         // last wizard screen: AP_GRACE_AFTER_LINK starts now
   sendJson(200, "{\"ok\":true}");
 }
 
@@ -470,6 +485,8 @@ void handleStatus(){
 
   d["ledOn"]=cfg.ledEnabled;
   d["domain"]=cfg.domainName;
+  d["domainErr"]=domainErr;
+  d["linkPinSet"]=cfg.linkPin.length()>0;   // never send the PIN itself back
 
   d["genset"]["mode"]=cfg.gsMode;
   d["genset"]["offMode"]=cfg.gsOffMode;
@@ -500,6 +517,7 @@ void handleRecord(){
   String b=server.arg("btn");
   if(!validBtn(b)){ sendJson(400,"{\"ok\":false}"); return; }
   recordTarget=b; recordDeadline=millis()+RECORD_TIMEOUT_MS;
+  uploadProfile="";                      // drop a console request nobody answered
   irrecv.resume();                       // clear any stale frame
   sendJson(200,"{\"ok\":true}");
 }
@@ -551,8 +569,9 @@ void applyGensetCfg(JsonDocument& d){
   saveConfig();
   gsPresent=false; gsMiss=0;                       // re-arm with new settings
 }
-uint32_t schedAdd(JsonDocument& in){
+uint32_t schedAdd(JsonDocument& in){                 // 0 = full
   JsonDocument arr; readSched(arr); JsonArray a=arr.as<JsonArray>();
+  if(a.size()>=MAX_SCHED) return 0;
   uint32_t id = in["id"].is<uint32_t>() ? (uint32_t)in["id"] : (uint32_t)(millis());
   JsonObject o=a.add<JsonObject>();
   o["id"]=id; o["action"]=(const char*)(in["action"]|"on");
@@ -585,8 +604,19 @@ void handleDomain(){                                 // wizard: join/set fleet d
   cfg.domainName=(const char*)(d["name"]|"");
   cfg.domainPin =(const char*)(d["pin"]|"");
   cfg.domainName.toLowerCase();
-  saveConfig();
+  saveConfig(); domainErr="pending";
   claimSynced=false; lastClaimAt=0; claimTries=0;    // re-claim so the join registers
+  sendJson(200,"{\"ok\":true}");
+}
+void handleLinkPin(){          // set/change/clear the PIN gating the personal link
+  JsonDocument d; if(!bodyJson(d)){ sendJson(400,"{\"ok\":false}"); return; }
+  String p=(const char*)(d["pin"]|"");
+  if(p.length() && (p.length()!=4 || !isdigit((unsigned char)p[0]) ||
+     !isdigit((unsigned char)p[1]) || !isdigit((unsigned char)p[2]) || !isdigit((unsigned char)p[3]))){
+    sendJson(400,"{\"ok\":false,\"error\":\"bad-pin\"}"); return;
+  }
+  cfg.linkPin=p; saveConfig();
+  claimSynced=false; lastClaimAt=0; claimTries=0;    // re-claim so the server learns it
   sendJson(200,"{\"ok\":true}");
 }
 void handleSchedGet(){
@@ -597,6 +627,7 @@ void handleSchedGet(){
 void handleSchedPost(){
   JsonDocument in; if(!bodyJson(in)){ sendJson(400,"{\"ok\":false}"); return; }
   uint32_t id=schedAdd(in);
+  if(!id){ sendJson(409,"{\"ok\":false,\"error\":\"full\"}"); return; }
   sendJson(200, "{\"ok\":true,\"id\":"+String(id)+"}");
 }
 void handleSchedDel(){
@@ -816,7 +847,10 @@ void claimTask(){
   if(!http.begin(net, ER_HOST, ER_HTTP_PORT, "/api/claim")) return;
   http.addHeader("Content-Type","application/json");
   JsonDocument d; d["id"]=devId; d["secret"]=ident.secret; d["fw"]="1.0";
-  if(cfg.domainName.length()){ d["domain"]=cfg.domainName; d["pin"]=cfg.domainPin; }
+  d["domain"]=cfg.domainName; d["pin"]=cfg.domainPin;   // always sent: "" = in no fleet,
+                               // so a factory reset really leaves the old one
+  d["linkPin"]=cfg.linkPin;   // always sent (may be ""), so the server can
+                               // tell "explicitly no PIN" from old firmware
   String body; serializeJson(d,body);
   int rc=http.POST(body);
   lastClaimRc=rc;                  // negative = HTTPClient error (unreachable etc.)
@@ -828,6 +862,8 @@ void claimTask(){
       strlcpy(ident.link, (const char*)(r["link"]|""),         sizeof(ident.link));
       strlcpy(ident.host, (const char*)(r["mqtt"]["host"]|ER_HOST), sizeof(ident.host));
       if(ident.code[0]){ ident.claimed=1; claimSynced=true; saveIdentity(); }
+      domainErr=(const char*)(r["domainError"]|"");
+      if(domainErr.length()){ cfg.domainName=""; cfg.domainPin=""; saveConfig(); }   // refused: not a member
     }
   }
   http.end();
@@ -917,12 +953,14 @@ void mqttTask(){
 
 /* --------------------------------- DRD ---------------------------------- */
 void handleDRD(){
+  // Only the reset button counts: a crash or a power dip must never wipe.
+  bool btn = ESP.getResetInfoPtr()->reason==REASON_EXT_SYS_RST;
   uint32_t flag=0; ESP.rtcUserMemoryRead(0,&flag,sizeof(flag));
-  if(flag==DRD_MAGIC){                      // second reset within window -> wipe
+  if(btn && flag==DRD_MAGIC){               // second press within window -> wipe
     LittleFS.format();
     flag=0; ESP.rtcUserMemoryWrite(0,&flag,sizeof(flag));
   } else {
-    flag=DRD_MAGIC; ESP.rtcUserMemoryWrite(0,&flag,sizeof(flag)); // arm for a few seconds
+    flag=btn?DRD_MAGIC:0; ESP.rtcUserMemoryWrite(0,&flag,sizeof(flag)); // arm for a few seconds
   }
 }
 void clearDRD(){ if(!drdCleared && millis()>DRD_TIMEOUT){ uint32_t z=0; ESP.rtcUserMemoryWrite(0,&z,sizeof(z)); drdCleared=true; } }
@@ -943,7 +981,13 @@ void setup(){
     char sx[8]; snprintf(sx, sizeof(sx), "%02X", ESP.getChipId() & 0xFF);
     apSsid = String(AP_SSID_BASE) + sx;
   }
-  mqtt.setBufferSize(1024);   // room for state incl. schedules
+  { // AP password: 8 digits from the random device secret, so it survives a
+    // factory reset. Not from the chip id: that is the MAC, which is public.
+    char hx[9], pw[9]; strlcpy(hx, ident.secret, sizeof(hx));
+    snprintf(pw, sizeof(pw), "%08lu", (unsigned long)(strtoul(hx,nullptr,16) % 100000000UL));
+    apPass = pw;
+  }
+  mqtt.setBufferSize(2048);   // state with MAX_SCHED schedules is ~1.9 KB
 
   WiFi.persistent(false);
   WiFi.mode(WIFI_AP_STA);
@@ -966,7 +1010,7 @@ void setup(){
 
   connectSTA();
 
-  irsend.begin();
+  irsend.begin(); irsend2.begin();
   ledInit();
   irrecv.setTolerance(kTolerancePct);
   irrecv.enableIRIn();
@@ -995,6 +1039,7 @@ void setup(){
   server.on("/api/genset",    HTTP_POST,   handleGenset);
   server.on("/api/led",       HTTP_POST,   handleLed);
   server.on("/api/domain",    HTTP_POST,   handleDomain);
+  server.on("/api/linkpin",   HTTP_POST,   handleLinkPin);
   server.on("/api/schedule",  HTTP_GET,    handleSchedGet);
   server.on("/api/schedule",  HTTP_POST,   handleSchedPost);
   server.on("/api/schedule",  HTTP_DELETE, handleSchedDel);
@@ -1002,7 +1047,9 @@ void setup(){
   server.onNotFound(handleNotFound);
   server.begin();
 
-  Serial.printf("AP: %s  IP: %s\n", apSsid.c_str(), WiFi.softAPIP().toString().c_str());
+  Serial.printf("AP: %s  password: %s  IP: %s\n", apSsid.c_str(), apPass.c_str(), WiFi.softAPIP().toString().c_str());
+  // Put this text in a QR code on the sticker: a phone camera then joins without typing.
+  Serial.printf("Sticker QR: WIFI:T:WPA;S:%s;P:%s;;\n", apSsid.c_str(), apPass.c_str());
 }
 
 /* --------------------------------- loop --------------------------------- */
@@ -1013,7 +1060,7 @@ void loop(){
   firePending();
   ledTask();
   profileTask();
-  if(!timeValid && time(nullptr)>100000) timeValid=true;
+  if(!timeValid && time(nullptr)>1700000000) timeValid=true;   // before 2023-11 = never set, just uptime
   manageAP();
   checkSchedules();
   scanTask();

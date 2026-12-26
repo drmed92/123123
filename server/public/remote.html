@@ -12,8 +12,11 @@ header{display:flex;align-items:center;gap:12px;margin:6px 0 16px}
 background:linear-gradient(135deg,var(--b),var(--b2));display:grid;place-items:center}
 .logo svg{width:22px;height:22px;color:#fff}
 header h1{font-size:19px;margin:0;flex:1}
-.lang{padding:7px 15px;font-size:14px;font-weight:600;background:var(--line);
+.langs{display:flex;gap:4px}
+.lang{padding:6px 10px;font-size:13px;font-weight:600;background:var(--line);
 border:0;border-radius:10px;color:var(--txt);cursor:pointer;font-family:inherit}
+.lang.on{background:var(--b);color:#fff}
+html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
 section{background:var(--card);border:1px solid var(--line);border-radius:16px;
 padding:16px;margin-bottom:14px}
 h2{font-size:15px;margin:0 0 12px;color:var(--mut);font-weight:600;
@@ -61,6 +64,28 @@ align-items:start;padding:10px 16px 40px}
 .wrap>header,.wrap>.off-note{grid-column:1/-1}
 .wrap>section{margin-bottom:0}
 }
+.hbtn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;
+background:var(--line);color:var(--mut);font-size:12px;font-weight:800;border:0;cursor:pointer;
+padding:0;flex:none;font-family:inherit}
+.modalbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;
+align-items:center;justify-content:center;padding:20px}
+.modalbg.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;
+max-width:380px;width:100%;max-height:80vh;overflow:auto;position:relative;
+box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.mclose{position:absolute;top:10px;inset-inline-end:10px;background:var(--line);color:var(--txt);
+border:0;border-radius:50%;width:30px;height:30px;font-size:18px;line-height:1;padding:0;cursor:pointer}
+.modal h3{margin:0 30px 10px 0;font-size:17px}
+.helpbody{color:var(--mut);font-size:14.5px;line-height:1.7;white-space:pre-line}
+.pingate{display:none;position:fixed;inset:0;background:var(--bg);z-index:70;
+align-items:center;justify-content:center;padding:20px}
+.pingate.show{display:flex}
+.pincard{max-width:340px;width:100%;background:var(--card);border:1px solid var(--line);
+border-radius:16px;padding:24px;text-align:center}
+.pincard h2{justify-content:center;margin-bottom:8px}
+.pincard p{color:var(--mut);font-size:14.5px;line-height:1.6;margin:0 0 16px}
+.pincard input{text-align:center;letter-spacing:.4em;font-size:22px}
+.pgerr{color:var(--bad);font-size:14px;min-height:1.3em;margin:-4px 0 10px}
 </style></head><body><div class="wrap">
 
 <header>
@@ -68,7 +93,7 @@ align-items:start;padding:10px 16px 40px}
   stroke-linecap="round"><path d="M4 6h16v9H4z"/><path d="M8 19h8M12 15v4"/>
   <circle cx="8" cy="10.5" r="1"/><path d="M12 9v3M16 9v3"/></svg></div>
   <h1>ERemote</h1>
-  <button class="lang" id="lang" onclick="setLang(L=='en'?'ar':'en')">EN</button>
+  <div class="langs" id="langs"><button class="lang" data-l="ar" onclick="setLang('ar')">عربي</button><button class="lang" data-l="en" onclick="setLang('en')">EN</button><button class="lang" data-l="ko" onclick="setLang('ko')">한국어</button></div>
 </header>
 
 <div class="off-note" id="offnote"></div>
@@ -91,7 +116,7 @@ align-items:start;padding:10px 16px 40px}
 </section>
 
 <section>
-  <h2 data-k="genTitle"></h2>
+  <h2><span data-k="genTitle"></span><button class="hbtn" onclick="showHelp('genset')">?</button></h2>
   <label data-k="gsOnHdr" style="font-weight:700;color:var(--txt);margin-bottom:6px"></label>
   <div class="radio"><input type="radio" name="gs" id="gs_dis" value="disabled">
     <label for="gs_dis" style="margin:0" data-k="gsDis"></label></div>
@@ -115,7 +140,7 @@ align-items:start;padding:10px 16px 40px}
 </section>
 
 <section>
-  <h2 data-k="schedules"></h2>
+  <h2><span data-k="schedules"></span><button class="hbtn" onclick="showHelp('sched')">?</button></h2>
   <div id="slist"></div>
   <div style="margin-top:12px">
     <div class="inline">
@@ -132,7 +157,7 @@ align-items:start;padding:10px 16px 40px}
 </section>
 
 <section>
-  <h2 data-k="timeTitle"></h2>
+  <h2><span data-k="timeTitle"></span><button class="hbtn" onclick="showHelp('time')">?</button></h2>
   <div class="radio"><input type="radio" name="tm" id="tm_ntp" onchange="manualBox()">
     <label for="tm_ntp" style="margin:0" data-k="ntp"></label></div>
   <div class="radio"><input type="radio" name="tm" id="tm_man" onchange="manualBox()">
@@ -142,48 +167,125 @@ align-items:start;padding:10px 16px 40px}
   <select id="t_tz">
     <option value="Asia/Baghdad" data-k="baghdad"></option>
     <option value="Asia/Dubai" data-k="dubai"></option>
+    <option value="Asia/Seoul" data-k="seoul"></option>
   </select>
   <button style="width:100%" onclick="saveTime()" data-k="apply"></button>
 </section>
 
 <section>
+  <h2><span data-k="advTitle"></span><button class="hbtn" onclick="showHelp('adv')">?</button></h2>
   <label class="chk"><input type="checkbox" id="ledon" onchange="saveLed()"><span data-k="ledOn"></span></label>
 </section>
 
-</div><div id="toast"></div><script>
+</div>
+<div class="modalbg" id="helpbg" onclick="if(event.target===this)closeHelp()">
+  <div class="modal">
+    <button class="mclose" onclick="closeHelp()">×</button>
+    <h3 id="helpT"></h3>
+    <div id="helpB" class="helpbody"></div>
+  </div>
+</div>
+<div class="pingate" id="pingate">
+  <div class="pincard">
+    <h2 data-k="pgTitle"></h2>
+    <p data-k="pgDesc"></p>
+    <input id="pg_pin" type="tel" maxlength="4" inputmode="numeric" placeholder="0000">
+    <div class="pgerr" id="pg_err"></div>
+    <button style="width:100%" onclick="submitPin()" data-k="pgSubmit"></button>
+  </div>
+</div>
+<div id="toast"></div><script>
 var D={
 en:{device:'Air conditioner',genset:'Generator',devtime:'Device time',
 on:'Turn ON',off:'Turn OFF',eco:'ECO mode',
 online:'Online',offline:'Offline',det:'Running',nodet:'Off',
-sent:'Command sent.',saved:'Saved.',err:'Error — try again.',
+sent:'Command sent.',saved:'Saved.',save:'Save',err:'Error — try again.',
 seen:'Last update: ',never:'Device has not connected yet.',
-offline2:'The device is offline. Changes will apply when it reconnects.',
+offline2:'The device is offline. You can only change things while it is online.',
+schedFull:'You can have up to 20 schedules.',
 genTitle:'AutoGenset',gsDis:'Disabled',gsOn:'Turn AC ON',gsOff:'Turn AC OFF',gsEco:'Switch to ECO',
 gsOnHdr:'When the generator turns ON:',gsOffHdr:'When the generator turns OFF:',
 ecoOn:'ECO: turn the AC on first, then switch to ECO (needed on most units)',
-ledOn:'Blink the device LED when an IR command is sent',
+advTitle:'Advanced',ledOn:'Blink the device LED when an IR command is sent',
 gsDelay:'Delay before sending (seconds)',
 schedules:'Schedules',action:'Action',at:'Time',days:'Days',add:'Add schedule',
 none:'No schedules yet.',pickDay:'Pick at least one day.',
 timeTitle:'Time & clock',ntp:'Automatic (internet time)',manual:'Set manually',
-tz:'Time zone',apply:'Apply',baghdad:'Baghdad / Kuwait / Riyadh (GMT+3)',dubai:'Dubai (GMT+4)',
-lang:'عربي',dayS:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']},
+tz:'Time zone',apply:'Apply',baghdad:'Baghdad / Kuwait / Riyadh (GMT+3)',dubai:'Dubai (GMT+4)',seoul:'Seoul / Tokyo (GMT+9)',
+lang:'عربي',dayS:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+h_gensetT:'AutoGenset',
+h_genset:'Watches for the Wi-Fi network broadcast by a small GENSET_ACTIVE emitter at your neighborhood generator.\n\n“When the generator turns ON” fires after the delay once that network appears — ECO saves the generator’s amps, OFF turns the AC off entirely.\n“When the generator turns OFF” fires once the network disappears — handy for turning the AC back ON automatically when grid power returns.\n\nThe ECO checkbox sends ON first, then ECO a moment later, because on most remotes the ECO button only works while the unit is already running.',
+h_schedT:'Schedules',
+h_sched:'Runs ON, OFF, or ECO automatically at a chosen time on the days you pick. Add up to 20; tap × next to one to remove it.',
+h_timeT:'Time & clock',
+h_time:'Automatic uses internet time. Set manually lets you type the date and time yourself. The time zone affects exactly when schedules fire.',
+h_advT:'LED indicator',
+h_adv:'Blinks the device’s built-in light for about a second every time it sends an IR command, as a visual confirmation that the command went through.',
+pgTitle:'This link is protected',
+pgDesc:'Enter the 4-digit PIN to access this device.',
+pgSubmit:'Unlock',pgWrong:'Wrong PIN — try again.',
+pgLocked:'Too many attempts — wait a few minutes and try again.',
+pgBad:'Enter 4 digits.'},
 ar:{device:'المكيف',genset:'المولّدة',devtime:'وقت الجهاز',
 on:'تشغيل',off:'إطفاء',eco:'الوضع الاقتصادي',
 online:'متصل',offline:'غير متصل',det:'تعمل',nodet:'متوقفة',
-sent:'تم إرسال الأمر.',saved:'تم الحفظ.',err:'خطأ — حاول مجدداً.',
+sent:'تم إرسال الأمر.',saved:'تم الحفظ.',save:'حفظ',err:'خطأ — حاول مجدداً.',
 seen:'آخر تحديث: ',never:'الجهاز لم يتصل بعد.',
-offline2:'الجهاز غير متصل. ستُطبَّق التغييرات عند عودته للاتصال.',
+offline2:'الجهاز غير متصل. لا يمكن تغيير شيء إلا عندما يكون متصلاً.',
+schedFull:'الحد الأقصى ٢٠ جدولة.',
 genTitle:'كشف المولّدة تلقائياً',gsDis:'معطَّل',gsOn:'تشغيل المكيف',gsOff:'إطفاء المكيف',gsEco:'التحويل للوضع الاقتصادي',
 gsOnHdr:'عند تشغيل المولّدة:',gsOffHdr:'عند إطفاء المولّدة:',
 ecoOn:'الوضع الاقتصادي: شغّل المكيف أولاً ثم حوّله للاقتصادي (لازم لأغلب المكيفات)',
-ledOn:'وميض مؤشر الجهاز الضوئي عند إرسال أمر',
+advTitle:'متقدم',ledOn:'وميض مؤشر الجهاز الضوئي عند إرسال أمر',
 gsDelay:'التأخير قبل الإرسال (بالثواني)',
 schedules:'الجدولة',action:'الإجراء',at:'الوقت',days:'الأيام',add:'إضافة جدولة',
 none:'لا توجد جدولات بعد.',pickDay:'اختر يوماً واحداً على الأقل.',
 timeTitle:'الوقت والساعة',ntp:'تلقائي (وقت الإنترنت)',manual:'ضبط يدوي',
-tz:'المنطقة الزمنية',apply:'تطبيق',baghdad:'بغداد / الكويت / الرياض (+3)',dubai:'دبي (+4)',
-lang:'EN',dayS:['أحد','إثن','ثلا','أرب','خمي','جمع','سبت']}};
+tz:'المنطقة الزمنية',apply:'تطبيق',baghdad:'بغداد / الكويت / الرياض (+3)',dubai:'دبي (+4)',seoul:'سيول / طوكيو (+9)',
+lang:'EN',dayS:['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'],
+h_gensetT:'كشف المولّدة تلقائياً',
+h_genset:'يراقب شبكة الواي فاي التي يبثّها جهاز صغير باسم GENSET_ACTIVE عند مولّدة الحي.\n\n"عند تشغيل المولّدة" يُنفَّذ بعد التأخير المحدد فور ظهور تلك الشبكة — الاقتصادي يوفّر أمبيرات المولّدة، والإطفاء يطفئ المكيف بالكامل.\n"عند إطفاء المولّدة" يُنفَّذ فور اختفاء الشبكة — مفيد لتشغيل المكيف تلقائياً عند عودة كهرباء الشبكة العامة.\n\nخيار الاقتصادي يرسل التشغيل أولاً ثم الاقتصادي بعد لحظة، لأن زر الاقتصادي في أغلب الريموتات يعمل فقط والمكيف يعمل بالفعل.',
+h_schedT:'الجدولة',
+h_sched:'ينفّذ تشغيل أو إطفاء أو اقتصادي تلقائياً في وقت محدد وفي الأيام التي تختارها. أضف حتى ٢٠ جدولة؛ اضغط × بجانب أي جدولة لحذفها.',
+h_timeT:'الوقت والساعة',
+h_time:'تلقائي يستخدم وقت الإنترنت. ضبط يدوي يتيح لك كتابة التاريخ والوقت بنفسك. المنطقة الزمنية تحدد التوقيت الدقيق لتنفيذ الجدولات.',
+h_advT:'مؤشر الـLED',
+h_adv:'يجعل الضوء المدمج في الجهاز يومض لثانية تقريباً عند كل إرسال لأمر IR، كتأكيد بصري بأن الأمر وصل.',
+pgTitle:'هذا الرابط محمي',
+pgDesc:'أدخل رمز PIN المكوَّن من ٤ أرقام للوصول إلى هذا الجهاز.',
+pgSubmit:'فتح',pgWrong:'رمز خاطئ — حاول مجدداً.',
+pgLocked:'محاولات كثيرة — انتظر بضع دقائق وحاول مجدداً.',
+pgBad:'أدخل ٤ أرقام.'},
+ko:{device:'에어컨',genset:'발전기',devtime:'기기 시간',
+on:'켜기',off:'끄기',eco:'ECO 모드',
+online:'온라인',offline:'오프라인',det:'가동 중',nodet:'꺼짐',
+sent:'명령을 보냈어요.',saved:'저장했어요.',save:'저장',err:'오류 — 다시 시도하세요.',
+seen:'마지막 업데이트: ',never:'기기가 아직 연결된 적이 없어요.',
+offline2:'기기가 오프라인이에요. 온라인일 때만 변경할 수 있어요.',
+schedFull:'예약은 최대 20개까지 등록할 수 있어요.',
+genTitle:'AutoGenset',gsDis:'사용 안 함',gsOn:'에어컨 켜기',gsOff:'에어컨 끄기',gsEco:'ECO로 전환',
+gsOnHdr:'발전기가 켜질 때:',gsOffHdr:'발전기가 꺼질 때:',
+ecoOn:'ECO: 에어컨을 먼저 켠 다음 ECO로 전환 (대부분의 기종에서 필요)',
+advTitle:'고급',ledOn:'IR 명령을 보낼 때 기기 LED 깜빡이기',
+gsDelay:'전송 전 대기 시간 (초)',
+schedules:'예약',action:'동작',at:'시간',days:'요일',add:'예약 추가',
+none:'등록된 예약이 없어요.',pickDay:'요일을 하나 이상 선택하세요.',
+timeTitle:'시간 & 시계',ntp:'자동 (인터넷 시간)',manual:'직접 설정',
+tz:'시간대',apply:'적용',baghdad:'바그다드 / 쿠웨이트 / 리야드 (GMT+3)',dubai:'두바이 (GMT+4)',seoul:'서울 / 도쿄 (GMT+9)',
+lang:'한국어',dayS:['일','월','화','수','목','금','토'],
+h_gensetT:'AutoGenset',
+h_genset:'동네 발전기에 설치한 작은 GENSET_ACTIVE 송출기가 내보내는 Wi-Fi 네트워크를 감시해요.\n\n“발전기가 켜질 때”는 그 네트워크가 나타난 뒤 설정한 대기 시간이 지나면 실행돼요 — ECO는 발전기 전류를 아끼고, OFF는 에어컨을 완전히 꺼요.\n“발전기가 꺼질 때”는 네트워크가 사라지면 실행돼요 — 정전 후 전기가 다시 들어왔을 때 에어컨을 자동으로 켜기에 좋아요.\n\nECO 체크박스를 켜면 먼저 ON을 보내고 잠시 뒤 ECO를 보내요. 대부분의 리모컨에서 ECO 버튼은 에어컨이 이미 켜져 있을 때만 작동하기 때문이에요.',
+h_schedT:'예약',
+h_sched:'선택한 요일의 정해진 시간에 ON, OFF 또는 ECO를 자동으로 실행해요. 최대 20개까지 추가할 수 있고, 항목 옆의 ×를 누르면 삭제돼요.',
+h_timeT:'시간 & 시계',
+h_time:'“자동”은 인터넷 시간을 써요. “직접 설정”은 날짜와 시간을 직접 입력할 수 있어요. 시간대는 예약이 실행되는 정확한 시각에 영향을 줘요.',
+h_advT:'LED 표시등',
+h_adv:'IR 명령을 보낼 때마다 기기 내장 LED가 약 1초간 깜빡여서, 명령이 잘 전달됐는지 눈으로 확인할 수 있어요.',
+pgTitle:'보호된 링크예요',
+pgDesc:'이 기기에 접속하려면 4자리 PIN을 입력하세요.',
+pgSubmit:'잠금 해제',pgWrong:'PIN이 틀렸어요 — 다시 시도하세요.',
+pgLocked:'시도 횟수가 너무 많아요 — 몇 분 뒤에 다시 시도하세요.',
+pgBad:'4자리 숫자를 입력하세요.'}};
 var L='ar',ST=null,selDays=[],first=true,CODE=location.pathname.split('/').pop();
 
 function t(k){return D[L][k]}
@@ -191,11 +293,18 @@ function $(id){return document.getElementById(id)}
 function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';
 clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},3000)}
 
+function showHelp(k){$('helpT').textContent=t('h_'+k+'T');$('helpB').textContent=t('h_'+k);
+$('helpbg').classList.add('show')}
+function closeHelp(){$('helpbg').classList.remove('show')}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeHelp()});
+
+function markLang(l){var b=$('langs').children;for(var i=0;i<b.length;i++)b[i].className='lang'+(b[i].getAttribute('data-l')==l?' on':'')}
+function loc(){return L=='ar'?'ar':L=='ko'?'ko-KR':'en-GB'}
 function setLang(l){L=l;try{localStorage.setItem('erl',l)}catch(e){}
 document.documentElement.lang=l;document.documentElement.dir=(l=='ar')?'rtl':'ltr';
 var els=document.querySelectorAll('[data-k]');
 for(var i=0;i<els.length;i++)els[i].textContent=t(els[i].getAttribute('data-k'));
-$('lang').textContent=t('lang');
+markLang(l);
 renderDays();render()}
 
 function renderDays(){var b=$('s_days');b.innerHTML='';
@@ -213,9 +322,9 @@ var g=ST.genset||{};
 $('gled').className='led'+(g.detected?' on':'');
 $('gst').textContent=on?(g.detected?t('det'):t('nodet')):'-';
 var tt=ST.time||{};
-$('now').textContent=tt.valid?new Date(tt.epoch*1000).toLocaleString(L=='ar'?'ar':'en-GB'):'--:--';
+$('now').textContent=tt.valid?new Date(tt.epoch*1000).toLocaleString(loc()):'--:--';
 var c=ST.codes||{};['on','off','eco'].forEach(function(b){$('b_'+b).disabled=!on||!c[b]});
-$('seen').textContent=ST.lastSeen?t('seen')+new Date(ST.lastSeen).toLocaleString(L=='ar'?'ar':'en-GB'):t('never');
+$('seen').textContent=ST.lastSeen?t('seen')+new Date(ST.lastSeen).toLocaleString(loc()):t('never');
 var sl=$('slist');sl.innerHTML='';var arr=ST.schedules||[];
 if(!arr.length){sl.innerHTML='<div class="empty">'+t('none')+'</div>';}
 else arr.forEach(function(s){var d=document.createElement('div');d.className='sched';
@@ -224,7 +333,7 @@ d.innerHTML='<div><b>'+t(s.action)+'</b> '+String(s.hour).padStart(2,'0')+':'+
 String(s.min).padStart(2,'0')+'<div class="meta">'+days+'</div></div>';
 var x=document.createElement('button');x.className='del';x.textContent='×';
 x.onclick=function(){delSched(s.id)};d.appendChild(x);sl.appendChild(d)});
-if(first){first=false;
+if(first&&on){first=false;       // an offline snapshot has no settings to fill the form with
 var el=$('gs_'+(g.mode=='off'?'off':g.mode=='eco'?'eco':'dis'));if(el)el.checked=true;
 var om=g.offMode,oe=$('gso_'+(om=='on'?'on':om=='off'?'off':om=='eco'?'eco':'dis'));if(oe)oe.checked=true;
 $('g_ecoon').checked=!!g.ecoOn;
@@ -233,30 +342,44 @@ if(g.delay!=null)$('g_delay').value=g.delay;
 if(tt.tz)$('t_tz').value=tt.tz;
 $('tm_ntp').checked=tt.ntp!==false;$('tm_man').checked=tt.ntp===false;manualBox()}}
 
-async function post(body){try{var r=await fetch('/api/r/'+CODE+'/cmd',{method:'POST',
-headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.ok}catch(e){return false}}
+async function post(body,okKey){var m='err';try{var r=await fetch('/api/r/'+CODE+'/cmd',{method:'POST',
+headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+if(r.ok)m=okKey;else if(r.status===409)m=(await r.json()).error=='full'?'schedFull':'offline2'}catch(e){}
+toast(t(m));return m==okKey}
 
-async function cmd(b){toast(await post({a:'send',btn:b})?t('sent'):t('err'))}
-async function saveLed(){toast(await post({a:'led',ledOn:$('ledon').checked})?t('saved'):t('err'))}
-async function saveGenset(){var m=document.querySelector('input[name="gs"]:checked').value;
+function cmd(b){post({a:'send',btn:b},'sent')}
+function saveLed(){post({a:'led',ledOn:$('ledon').checked},'saved')}
+function saveGenset(){var m=document.querySelector('input[name="gs"]:checked').value;
 var om=document.querySelector('input[name="gso"]:checked').value;
-toast(await post({a:'genset',mode:m,offMode:om,ecoOn:$('g_ecoon').checked,delay:Math.max(0,parseInt($('g_delay').value)||0),ssid:(ST.genset&&ST.genset.ssid)||'GENSET_ACTIVE'})?t('saved'):t('err'))}
+post({a:'genset',mode:m,offMode:om,ecoOn:$('g_ecoon').checked,delay:Math.max(0,parseInt($('g_delay').value)||0),ssid:(ST.genset&&ST.genset.ssid)||'GENSET_ACTIVE'},'saved')}
 async function addSched(){if(!selDays.length){toast(t('pickDay'));return}
 var tm=$('s_time').value.split(':');
-if(await post({a:'sched_add',action:$('s_act').value,hour:+tm[0],min:+tm[1],days:selDays})){
-toast(t('saved'));selDays=[];renderDays()}else toast(t('err'))}
-async function delSched(id){await post({a:'sched_del',id:id})}
+if(await post({a:'sched_add',action:$('s_act').value,hour:+tm[0],min:+tm[1],days:selDays},'saved')){selDays=[];renderDays()}}
+function delSched(id){post({a:'sched_del',id:id},'saved')}
 function manualBox(){$('manbox').style.display=$('tm_man').checked?'block':'none'}
-async function saveTime(){var body={a:'time',ntp:$('tm_ntp').checked,tz:$('t_tz').value};
+function saveTime(){var body={a:'time',ntp:$('tm_ntp').checked,tz:$('t_tz').value};
 if(!body.ntp){if(!$('t_iso').value){toast(t('err'));return}body.iso=$('t_iso').value}
-toast(await post(body)?t('saved'):t('err'))}
+post(body,'saved')}
 
+var unlocked=false,listening=false;
 async function refresh(){try{var r=await fetch('/api/r/'+CODE+'/state');
-if(r.ok){ST=await r.json();render()}}catch(e){}}
+if(r.status===401){$('pingate').classList.add('show');return}
+if(r.ok){$('pingate').classList.remove('show');ST=await r.json();render();
+if(!listening){listening=true;listen()}}}catch(e){}}
 function listen(){try{var es=new EventSource('/api/r/'+CODE+'/events');
 es.onmessage=function(ev){try{ST=JSON.parse(ev.data);render()}catch(e){}};
-es.onerror=function(){es.close();setTimeout(listen,5000)}}catch(e){}}
+es.onerror=function(){es.close();listening=false;setTimeout(refresh,5000)}}catch(e){}}
 
-var s='ar';try{s=localStorage.getItem('erl')||'ar'}catch(e){}
-setLang(s);refresh();listen();setInterval(refresh,15000);
+async function submitPin(){var p=$('pg_pin').value.trim(),e=$('pg_err');e.textContent='';
+if(!/^[0-9]{4}$/.test(p)){e.textContent=t('pgBad');return}
+try{var r=await fetch('/api/r/'+CODE+'/unlock',{method:'POST',
+headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p})});
+if(r.status===429){e.textContent=t('pgLocked');return}
+var j=await r.json().catch(function(){return{ok:false}});
+if(r.ok&&j.ok){$('pg_pin').value='';refresh();return}
+e.textContent=t('pgWrong')}catch(x){e.textContent=t('err')}}
+$('pg_pin').addEventListener('keydown',function(e){if(e.key==='Enter')submitPin()});
+
+var s='ar';try{s=localStorage.getItem('erl')||((navigator.language||'').slice(0,2)=='ko'?'ko':'ar')}catch(e){}
+setLang(s);refresh();setInterval(refresh,15000);
 </script></body></html>

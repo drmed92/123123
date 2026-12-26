@@ -164,8 +164,22 @@ successful claim, provided port 1883 is open (steps 2–3).
 
 ## 6. Operations
 
+- **Updating** (needs Node 20 or newer; check with `node --version`). The
+  `npm ci` step is required, `git pull` alone is not enough:
+
+  ```bash
+  cd /opt/eremote && sudo cp server/data.json ~/data-backup.json
+  sudo git checkout -- server/package-lock.json   # an old `npm install` may have changed it
+  sudo git pull && cd server && sudo npm ci --omit=dev
+  sudo systemctl restart eremote && sudo systemctl status eremote
+  ```
+
 - Device database: `/opt/eremote/server/data.json` (back it up; it maps
   device ids → secrets → codes). State/telemetry is in-memory only.
+- The server refuses to start and logs `[db] cannot read ...`: the database is
+  damaged. It stops on purpose, so no customer is overwritten. Copy your last
+  backup over `data.json` and restart. Do not delete the file: every customer
+  would get a new link.
 - A customer lost/leaked their link: delete the device's entry from
   `data.json` (both `devices` and its `codes` entry), restart the service,
   then power-cycle the device — it re-claims and gets a fresh code.
