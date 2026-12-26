@@ -8,7 +8,6 @@ personal control link.
 |---|---|
 | `ERemote/ERemote.ino` | Device firmware (with `portal_html.h` control portal and `wizard_html.h` first-run setup wizard) |
 | `ERemote/PROTOCOL.md` | Device ⇄ server contract: claim, MQTT topics, web APIs |
-| `NtpEremote/` | Separate low-power firmware for battery use: no server, wakes for each schedule |
 | `server/` | Node.js server: embedded MQTT broker + claim API + customer pages (`/r/<code>`) + fleet console (`/console`) |
 | `server/deploy.md` | VPS deployment guide (Caddy + HTTPS, or IP-only) |
 | `server/test/` | Automated protocol tests, plus two fake-device scripts for manual end-to-end runs |
