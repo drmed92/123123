@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.Switch
@@ -104,6 +105,8 @@ class MainActivity : Activity() {
                 .also { if (forWidget) it.putString("mode_$widgetId", modeButtons.entries.first { e -> e.value == mode.checkedRadioButtonId }.key) }
                 // Another (or no) sensor: drop the old one's reading, it would otherwise pass as "Indoor"
                 .also { if (newChannel != prefs.getString("channel", "")) it.remove("in_last").remove("in_at").remove("in_error") }
+                // Another city: its forecast is fetched afresh at the new coordinates
+                .also { if (place != listOf("country", "state", "city").map { k -> prefs.getString(k, "") }) it.remove("fc_last").remove("fc_at").remove("fc_error") }
                 .commit()
             status.text = "Updating…"
             thread {
@@ -131,7 +134,15 @@ class MainActivity : Activity() {
             prefs.getString("error", null)?.let { "Outdoor update failed: $it" },
             Aqi.indoor(prefs)?.let(::line),
             prefs.getString("in_error", null)?.let { "Indoor update failed: $it" },
+            prefs.getString("fc_error", null)?.let { "Forecast update failed: $it" },
         ).joinToString("\n")
+        val outlook = Aqi.outlook(prefs, 1000, 360, status.currentTextColor)
+        findViewById<View>(R.id.outlook).visibility = if (outlook != null) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.outlook_text).apply {
+            text = outlook?.text
+            setTextColor(if (outlook?.alert == true) Color.RED else status.currentTextColor)
+        }
+        findViewById<ImageView>(R.id.outlook_chart).setImageBitmap(outlook?.chart)
     }
 
     private fun pickCity() {

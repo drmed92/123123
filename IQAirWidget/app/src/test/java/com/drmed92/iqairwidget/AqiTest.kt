@@ -56,4 +56,37 @@ class AqiTest {
         assertEquals("27°C · 💧50%", Aqi.weather(r))
         assertEquals("CO₂ 871 ppm · PM2.5 29.7 µg/m³", r.detail)
     }
+
+    // Shape of air-quality-api.open-meteo.com ...&hourly=pm10,pm2_5,dust&timezone=auto&forecast_days=1 (Dubai, UTC+4)
+    private fun forecastJson(pm10: List<Double?>) = JSONObject(
+        """{"utc_offset_seconds":14400,"timezone":"Asia/Dubai","hourly":{
+        "time":[${(0..23).joinToString(",") { "\"2026-12-28T%02d:00\"".format(it) }}],
+        "pm10":[${pm10.joinToString(",")}],
+        "pm2_5":[${pm10.joinToString(",") { if (it == null) "null" else "10.0" }}],
+        "dust":[${pm10.joinToString(",") { if (it == null) "null" else "${it / 2}" }}]}}"""
+    )
+
+    @Test
+    fun parsesForecastAndFindsTheCityHour() {
+        val pm10 = List<Double?>(24) { 40.0 }.toMutableList().apply { this[3] = null; this[15] = 400.0 }
+        val f = Forecast.parse(forecastJson(pm10))
+        assertEquals(null, f.aqi[3])
+        assertEquals(53, f.aqi[0]) // PM2.5 10.0 → 53 beats PM10 40 → 37
+        assertEquals(266, f.aqi[15]) // PM10 400 → 266 (355–424 band)
+        assertEquals(200.0, f.dust[15]!!, 0.0)
+        // 11:30 UTC is 15:30 in Dubai; the next day has no slot
+        assertEquals(15, f.nowIndex(java.time.Instant.parse("2026-12-28T11:30:00Z").toEpochMilli()))
+        assertEquals(-1, f.nowIndex(java.time.Instant.parse("2026-12-28T20:00:00Z").toEpochMilli()))
+    }
+
+    @Test
+    fun warnsWhenTodaysForecastOrTheStationReachesTheAlertLevel() {
+        val pm10 = List<Double?>(24) { 40.0 }.toMutableList().apply { this[15] = 400.0 }
+        val f = Forecast.parse(forecastJson(pm10))
+        assertEquals(Triple(true, "⚠ AQI 266 at 15:00 · dust 200 µg/m³", "⚠ 266 15:00"), Aqi.outlookText(f, 9, 87))
+        // Peak already past: only the rest of the day counts
+        assertEquals(Triple(false, "Today's peak: AQI 53 at 16:00 · dust 20 µg/m³", "53 16:00"), Aqi.outlookText(f, 16, 40))
+        // The station is worse than anything forecast
+        assertEquals(Triple(true, "⚠ AQI 190 now", "⚠ 190 now"), Aqi.outlookText(f, 16, 190))
+    }
 }

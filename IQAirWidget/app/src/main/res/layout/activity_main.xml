@@ -10,6 +10,36 @@
         android:orientation="vertical"
         android:padding="20dp">
 
+        <!-- Today's forecast, shown once there is one; the widgets open this screen while the alert is on -->
+        <LinearLayout
+            android:id="@+id/outlook"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="20dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/outlook_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/outlook_chart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:adjustViewBounds="true"
+                android:contentDescription="Today's hourly AQI forecast"
+                android:paddingVertical="8dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Hourly US AQI today from the Open-Meteo forecast (CAMS model, driven by weather) at your city. Dashed line: AQI 180, the warning level. Vertical line and dot: now, with the IQAir station reading." />
+        </LinearLayout>
+
         <!-- Shown only when opened for a specific widget -->
         <RadioGroup
             android:id="@+id/mode"
