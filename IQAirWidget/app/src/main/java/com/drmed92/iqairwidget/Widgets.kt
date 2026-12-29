@@ -14,7 +14,7 @@ class UpdateReceiver : BroadcastReceiver() {
         thread {
             try {
                 val p = Aqi.prefs(ctx)
-                val due = intent.action == Aqi.REFRESH || System.currentTimeMillis() - p.getLong("tried", 0) >= Aqi.intervalMs(p)
+                val due = intent.action == Aqi.REFRESH || System.currentTimeMillis() - p.getLong("tried", 0) >= Aqi.intervalMs(ctx, p)
                 Aqi.update(ctx, fetch = due && Aqi.inUse(ctx, p))
             } finally {
                 pending.finish()

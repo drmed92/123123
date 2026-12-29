@@ -76,15 +76,18 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(bar: SeekBar) {}
         })
 
+        // The dust and CO₂ alarms are notifications too, so ask up front
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
         val notify = findViewById<Switch>(R.id.notify)
         notify.isChecked = prefs.getBoolean("notify", false)
-        notify.setOnCheckedChangeListener { _, on ->
-            if (on && Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            }
-        }
+        val quiet = findViewById<Switch>(R.id.quiet)
+        quiet.isChecked = prefs.getBoolean("quiet", true)
+        val pmsFix = findViewById<Switch>(R.id.pms_fix)
+        pmsFix.isChecked = prefs.getBoolean("pms_fix", true)
+        val alertAqi = findViewById<EditText>(R.id.alert_aqi)
+        alertAqi.setText(Aqi.alertAqi(prefs).toString())
 
         findViewById<Button>(R.id.battery).setOnClickListener {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -101,6 +104,9 @@ class MainActivity : Activity() {
                 .putString("city", place[2])
                 .putInt("interval", interval.progress)
                 .putBoolean("notify", notify.isChecked)
+                .putBoolean("quiet", quiet.isChecked)
+                .putBoolean("pms_fix", pmsFix.isChecked)
+                .putInt("alert_aqi", alertAqi.text.toString().toIntOrNull()?.coerceIn(50, 500) ?: Aqi.ALERT_AQI)
                 .putString("channel", newChannel)
                 .also { if (forWidget) it.putString("mode_$widgetId", modeButtons.entries.first { e -> e.value == mode.checkedRadioButtonId }.key) }
                 // Another (or no) sensor: drop the old one's reading, it would otherwise pass as "Indoor"

@@ -8,9 +8,13 @@ The widget background takes the AQI colour. Built for the Samsung Galaxy S25 (wo
 - **Each widget shows** Outdoor (IQAir), Indoor (your sensor) or **Indoor vs outdoor** side by side. You choose when
   you place the widget; long-press → Settings changes it.
 - **Tap the widget** to refresh now.
-- **Dust / high-AQI warning:** if today's forecast (or the IQAir station right now) reaches **US AQI 180**, the 2×1 and
-  3×2 widgets turn into a warning card with an hourly chart of today, and the 1×1 shows e.g. "⚠ 266 15:00". Tapping
-  then opens the app, which shows the warning and a larger chart. The lock screen notification leads with the warning.
+- **Dust / high-AQI warning:** if the next 24 hours' forecast (or the IQAir station right now) reaches **US AQI 180**
+  (adjustable in the app), the 2×1 and 3×2 widgets turn into a warning card with an hourly chart of today and tomorrow,
+  and the 1×1 shows e.g. "⚠ 266 15:00". The phone **vibrates with a tone once** when a warning starts. Tapping then
+  opens the app, which shows the warning and a larger chart. The lock screen notification leads with the warning.
+- **CO₂ alarm:** the phone vibrates once (no tone) when indoor CO₂ passes 1000 ppm. From 22:00 to 09:00 it only does so
+  while the screen is on. It re-arms after CO₂ drops below 900 ppm.
+- **Quiet hours** (on by default): from 22:00 to 07:00, while the screen is off, updates slow to every 30 minutes.
 - **Updates** every 1–20 minutes (slider). Polling stops when no widget is placed and the lock screen option is off.
 - **Lock screen / Always On Display:** an optional ongoing notification. Its status-bar icon is the AQI number itself,
   so the number shows in the status bar, on the lock screen and on AOD. The lock screen card is coloured by AQI.
@@ -30,9 +34,11 @@ Enter the channel ID (e.g. `3427507`) under **Indoor sensor**. The channel must 
 - **AQI:** PM2.5 and PM10 (µg/m³) become US AQI with the EPA formula and the 2024 breakpoints, which IQAir also uses.
   The higher of the two is shown, so indoor and outdoor numbers and colours are comparable.
 - **CO₂, temperature and humidity** have no AQI and are shown as measured.
+- **Humidity correction** (on by default): PM2.5 is corrected with the EPA's US-wide formula for Plantower sensors
+  (0.524 × PM2.5 − 0.0862 × RH + 5.75, Barkjohn et al. 2021), because they read high in humid air. The widget shows
+  the corrected value with the raw one next to it.
 - The EPA AQI is defined on hourly/daily averages. The widget converts the latest reading, so cooking or
   cleaning shows up right away as a spike.
-- The PMS7003 is an uncorrected low-cost sensor and can read higher than reference monitors, especially in humid air.
 - If the channel has had no new entry for 30 minutes, the widget keeps the last values and shows "⚠ indoor: sensor silent".
 - Only the sources a widget (or the lock screen notification) shows are polled, so an indoor-only widget uses no IQAir quota.
 
@@ -40,12 +46,11 @@ Enter the channel ID (e.g. `3427507`) under **Indoor sensor**. The channel must 
 
 - Source: the free [Open-Meteo air quality API](https://open-meteo.com/en/docs/air-quality-api) (no key), at the
   coordinates of your IQAir city. It serves the CAMS model forecast, which is driven by weather (wind lifts and
-  carries dust). It is fetched every 30 minutes at most.
+  carries dust). It covers today and tomorrow and is fetched every 30 minutes at most.
 - Each hour's US AQI is computed from forecast PM2.5 and PM10 with the same EPA formula as the indoor sensor. Open-Meteo's
   own `us_aqi` is a 24-hour average that would flatten a dust spike. The dust concentration at the peak hour is shown too.
-- The warning looks at the hours still to come today (in the city's time zone) and at the IQAir station's reading now,
-  so a peak that has already passed does not trigger it.
-- The warning level is `ALERT_AQI = 180` in `Aqi.kt`.
+- The warning looks at the next 24 hours (in the city's time zone) and at the IQAir station's reading now, so a peak
+  that has already passed does not trigger it. The warning level is set in the app (default 180).
 - A model forecast can miss the timing or the strength of a dust event, so treat it as a heads-up.
 
 ### Free key limits

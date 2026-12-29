@@ -60,7 +60,7 @@ class AqiTest {
     // Shape of air-quality-api.open-meteo.com ...&hourly=pm10,pm2_5,dust&timezone=auto&forecast_days=1 (Dubai, UTC+4)
     private fun forecastJson(pm10: List<Double?>) = JSONObject(
         """{"utc_offset_seconds":14400,"timezone":"Asia/Dubai","hourly":{
-        "time":[${(0..23).joinToString(",") { "\"2026-12-28T%02d:00\"".format(it) }}],
+        "time":[${pm10.indices.joinToString(",") { "\"2026-12-%02dT%02d:00\"".format(28 + it / 24, it % 24) }}],
         "pm10":[${pm10.joinToString(",")}],
         "pm2_5":[${pm10.joinToString(",") { if (it == null) "null" else "10.0" }}],
         "dust":[${pm10.joinToString(",") { if (it == null) "null" else "${it / 2}" }}]}}"""
@@ -85,8 +85,48 @@ class AqiTest {
         val f = Forecast.parse(forecastJson(pm10))
         assertEquals(Triple(true, "⚠ AQI 266 at 15:00 · dust 200 µg/m³", "⚠ 266 15:00"), Aqi.outlookText(f, 9, 87))
         // Peak already past: only the rest of the day counts
-        assertEquals(Triple(false, "Today's peak: AQI 53 at 16:00 · dust 20 µg/m³", "53 16:00"), Aqi.outlookText(f, 16, 40))
+        assertEquals(Triple(false, "Next 24 h peak: AQI 53 at 16:00 · dust 20 µg/m³", "53 16:00"), Aqi.outlookText(f, 16, 40))
         // The station is worse than anything forecast
         assertEquals(Triple(true, "⚠ AQI 190 now", "⚠ 190 now"), Aqi.outlookText(f, 16, 190))
+    }
+
+    @Test
+    fun looksIntoTomorrowWithTheChosenLevel() {
+        // Two days (Open-Meteo forecast_days=2): a dust peak at 02:00 tomorrow
+        val pm10 = List<Double?>(48) { 40.0 }.toMutableList().apply { this[26] = 400.0 }
+        val f = Forecast.parse(forecastJson(pm10))
+        assertEquals(Triple(true, "⚠ AQI 266 at tomorrow 02:00 · dust 200 µg/m³", "⚠ 266 02:00"), Aqi.outlookText(f, 20, 60))
+        // Beyond 24 hours ahead it does not count yet
+        assertEquals(false, Aqi.outlookText(f, 1, 60).first)
+        // A higher warning level from the settings
+        assertEquals(false, Aqi.outlookText(f, 20, 60, threshold = 300).first)
+    }
+
+    @Test
+    fun correctsPlantowerPm25ForHumidity() {
+        val json = JSONObject(
+            """{"channel":{"field1":"pm2.5","field2":"pm10","field3":"co2","field4":"hum"},
+            "feeds":[{"created_at":"2026-10-29T10:50:20Z","field1":"29.7","field2":"31.7","field3":"1203","field4":"50.2"}]}"""
+        )
+        // EPA: 0.524 × 29.7 − 0.0862 × 50.2 + 5.75 = 17.0 µg/m³ → AQI 66 (89 uncorrected)
+        val r = Reading.indoor(json, correct = true)
+        assertEquals(66, r.aqi)
+        assertEquals(1203, r.co2)
+        assertEquals("CO₂ 1203 ppm · PM2.5 17.0 µg/m³ (raw 29.7)", r.detail)
+        assertEquals(89, Reading.indoor(json).aqi)
+    }
+
+    @Test
+    fun nightRulesForCo2AlarmAndQuietUpdates() {
+        assertEquals(true, Aqi.co2AlarmAllowed(9, screenOn = false))
+        assertEquals(true, Aqi.co2AlarmAllowed(21, screenOn = false))
+        assertEquals(false, Aqi.co2AlarmAllowed(22, screenOn = false))
+        assertEquals(false, Aqi.co2AlarmAllowed(8, screenOn = false))
+        assertEquals(true, Aqi.co2AlarmAllowed(23, screenOn = true))
+        assertEquals(true, Aqi.co2AlarmAllowed(6, screenOn = true))
+        assertEquals(true, Aqi.quiet(22, screenOn = false))
+        assertEquals(true, Aqi.quiet(6, screenOn = false))
+        assertEquals(false, Aqi.quiet(7, screenOn = false))
+        assertEquals(false, Aqi.quiet(23, screenOn = true))
     }
 }
