@@ -401,20 +401,34 @@ object Aqi {
     private fun alarms(ctx: Context, p: SharedPreferences, dust: Outlook?, co2: Int?) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val edit = p.edit()
-        // Latches re-arm only once the warning has cleared, so a long dust day or stuffy evening alarms once
-        if (dust != null && !p.getBoolean("dust_alarmed", false)) {
-            alarm(ctx, nm, "dust", "Dust warning", DUST_ALARM_ID, dust.text, tone = true)
+        // Latches re-arm only once the warning has cleared, so a long dust day or stuffy evening alarms once.
+        // A muted alarm leaves its latch open, so it still goes off after the snooze if the warning lasts.
+        val snoozed = System.currentTimeMillis() < snoozedUntil(p)
+        when {
+            dust == null -> edit.putBoolean("dust_alarmed", false)
+            !p.getBoolean("dust_alarmed", false) && !snoozed && p.getBoolean("dust_alarm", true) -> {
+                alarm(ctx, nm, "dust", "Dust warning", DUST_ALARM_ID, dust.text, tone = true)
+                edit.putBoolean("dust_alarmed", true)
+            }
         }
-        edit.putBoolean("dust_alarmed", dust != null)
         when {
             co2 == null -> {}
             co2 < CO2_REARM -> edit.putBoolean("co2_alarmed", false)
-            co2 >= CO2_ALARM && !p.getBoolean("co2_alarmed", false) && co2AlarmAllowed(LocalTime.now().hour, screenOn(ctx)) -> {
+            co2 >= CO2_ALARM && !p.getBoolean("co2_alarmed", false) && !snoozed && p.getBoolean("co2_alarm", true) &&
+                co2AlarmAllowed(LocalTime.now().hour, screenOn(ctx)) -> {
                 alarm(ctx, nm, "co2", "Indoor CO₂ warning", CO2_ALARM_ID, "Indoor CO₂ $co2 ppm: open a window or ventilate", tone = false)
                 edit.putBoolean("co2_alarmed", true)
             }
         }
         edit.apply()
+    }
+
+    fun snoozedUntil(p: SharedPreferences) = p.getLong("snooze_until", 0)
+
+    /** Mutes both alarms for [hours] (0 resumes) and clears any alarm still showing. */
+    fun snooze(ctx: Context, hours: Int) {
+        prefs(ctx).edit().putLong("snooze_until", if (hours == 0) 0 else System.currentTimeMillis() + hours * 3_600_000L).apply()
+        if (hours > 0) ctx.getSystemService(NotificationManager::class.java).apply { cancel(DUST_ALARM_ID); cancel(CO2_ALARM_ID) }
     }
 
     private fun alarm(ctx: Context, nm: NotificationManager, channel: String, name: String, id: Int, text: String, tone: Boolean) {

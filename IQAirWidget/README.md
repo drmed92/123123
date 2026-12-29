@@ -14,6 +14,8 @@ The widget background takes the AQI colour. Built for the Samsung Galaxy S25 (wo
   opens the app, which shows the warning and a larger chart. The lock screen notification leads with the warning.
 - **CO₂ alarm:** the phone vibrates once (no tone) when indoor CO₂ passes 1000 ppm. From 22:00 to 09:00 it only does so
   while the screen is on. It re-arms after CO₂ drops below 900 ppm.
+- **Alarm controls** in the app: turn the dust or CO₂ alarm off, or snooze both for 2, 4, 24 or 48 hours (takes
+  effect at once and clears an alarm that is showing). A warning that is still on when the snooze ends alarms then.
 - **Quiet hours** (on by default): from 22:00 to 07:00, while the screen is off, updates slow to every 30 minutes.
 - **Updates** every 1–20 minutes (slider). Polling stops when no widget is placed and the lock screen option is off.
 - **Lock screen / Always On Display:** an optional ongoing notification. Its status-bar icon is the AQI number itself,

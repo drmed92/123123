@@ -189,6 +189,72 @@
             android:paddingTop="12dp"
             android:text="Quiet hours: update every 30 min from 22:00 to 07:00 while the screen is off" />
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="20dp"
+            android:text="Alarms"
+            android:textStyle="bold" />
+
+        <Switch
+            android:id="@+id/dust_alarm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Dust warning: vibrate with a tone" />
+
+        <Switch
+            android:id="@+id/co2_alarm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="Indoor CO₂ above 1000 ppm: vibrate" />
+
+        <TextView
+            android:id="@+id/snooze_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/snooze2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="2 h" />
+
+            <Button
+                android:id="@+id/snooze4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="4 h" />
+
+            <Button
+                android:id="@+id/snooze24"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="24 h" />
+
+            <Button
+                android:id="@+id/snooze48"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="48 h" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/unsnooze"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Resume alarms now" />
+
         <Button
             android:id="@+id/battery"
             android:layout_width="wrap_content"
