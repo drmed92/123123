@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -76,15 +77,32 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(bar: SeekBar) {}
         })
 
+        // The dust and CO₂ alarms are notifications too, so ask up front
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
         val notify = findViewById<Switch>(R.id.notify)
         notify.isChecked = prefs.getBoolean("notify", false)
-        notify.setOnCheckedChangeListener { _, on ->
-            if (on && Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        val quiet = findViewById<Switch>(R.id.quiet)
+        quiet.isChecked = prefs.getBoolean("quiet", true)
+        // Alarm switches and snoozing take effect at once, without Save
+        for ((id, key) in listOf(R.id.dust_alarm to "dust_alarm", R.id.co2_alarm to "co2_alarm", R.id.co2_vibrate to "co2_vibrate")) {
+            findViewById<Switch>(id).apply {
+                isChecked = prefs.getBoolean(key, true)
+                setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
             }
         }
+        for ((id, hours) in listOf(R.id.snooze2 to 2, R.id.snooze4 to 4, R.id.snooze24 to 24, R.id.snooze48 to 48, R.id.unsnooze to 0)) {
+            findViewById<Button>(id).setOnClickListener {
+                Aqi.snooze(this, hours)
+                showSnooze()
+            }
+        }
+        showSnooze()
+        val pmsFix = findViewById<Switch>(R.id.pms_fix)
+        pmsFix.isChecked = prefs.getBoolean("pms_fix", true)
+        val alertAqi = findViewById<EditText>(R.id.alert_aqi)
+        alertAqi.setText(Aqi.alertAqi(prefs).toString())
 
         findViewById<Button>(R.id.battery).setOnClickListener {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -101,6 +119,9 @@ class MainActivity : Activity() {
                 .putString("city", place[2])
                 .putInt("interval", interval.progress)
                 .putBoolean("notify", notify.isChecked)
+                .putBoolean("quiet", quiet.isChecked)
+                .putBoolean("pms_fix", pmsFix.isChecked)
+                .putInt("alert_aqi", alertAqi.text.toString().toIntOrNull()?.coerceIn(50, 500) ?: Aqi.ALERT_AQI)
                 .putString("channel", newChannel)
                 .also { if (forWidget) it.putString("mode_$widgetId", modeButtons.entries.first { e -> e.value == mode.checkedRadioButtonId }.key) }
                 // Another (or no) sensor: drop the old one's reading, it would otherwise pass as "Indoor"
@@ -121,6 +142,17 @@ class MainActivity : Activity() {
         super.onResume()
         val unrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         findViewById<View>(R.id.battery).visibility = if (unrestricted) View.GONE else View.VISIBLE
+    }
+
+    private fun showSnooze() {
+        val until = Aqi.snoozedUntil(prefs)
+        val snoozed = until > System.currentTimeMillis()
+        findViewById<TextView>(R.id.snooze_state).text = if (snoozed) {
+            "Alarms snoozed until " + DateUtils.formatDateTime(this, until, DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_TIME)
+        } else {
+            "Snooze alarms for:"
+        }
+        findViewById<View>(R.id.unsnooze).visibility = if (snoozed) View.VISIBLE else View.GONE
     }
 
     private fun showPlace() {

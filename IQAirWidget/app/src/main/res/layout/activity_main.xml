@@ -37,7 +37,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Hourly US AQI today from the Open-Meteo forecast (CAMS model, driven by weather) at your city. Dashed line: AQI 180, the warning level. Vertical line and dot: now, with the IQAir station reading." />
+                android:text="Hourly US AQI today and tomorrow from the Open-Meteo forecast (CAMS model, driven by weather) at your city. Dashed line across: your warning level. Dashed line down: midnight. Solid line and dot: now, with the IQAir station reading." />
         </LinearLayout>
 
         <!-- Shown only when opened for a specific widget -->
@@ -126,7 +126,35 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Public channel with fields named pm2.5, pm10, co2, temp, hum. PM2.5 and PM10 become US AQI with the EPA formula IQAir uses; CO₂, temperature and humidity are shown as measured." />
+            android:text="Public channel with fields named pm2.5, pm10, co2, temp, hum. PM2.5 and PM10 become US AQI with the EPA formula IQAir uses; CO₂, temperature and humidity are shown as measured. The phone vibrates once when CO₂ passes 1000 ppm (22:00–09:00 only while the screen is on)." />
+
+        <Switch
+            android:id="@+id/pms_fix"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp"
+            android:text="Correct the sensor's PM2.5 for humidity (EPA formula for PMS sensors, which read high)" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="20dp"
+            android:text="Dust warning at US AQI"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/alert_aqi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="180"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:singleLine="true" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="When the next 24 hours' forecast or the station reaches this, the widgets show the warning chart and the phone vibrates with a tone, once per warning." />
 
         <TextView
             android:id="@+id/every"
@@ -153,6 +181,86 @@
             android:layout_height="wrap_content"
             android:paddingTop="20dp"
             android:text="Show AQI on lock screen, Always On Display and status bar" />
+
+        <Switch
+            android:id="@+id/quiet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp"
+            android:text="Quiet hours: update every 30 min from 22:00 to 07:00 while the screen is off" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="20dp"
+            android:text="Alarms"
+            android:textStyle="bold" />
+
+        <Switch
+            android:id="@+id/dust_alarm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Dust warning: vibrate with a tone" />
+
+        <Switch
+            android:id="@+id/co2_alarm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="Indoor CO₂ above 1000 ppm: alert (held back during Do Not Disturb)" />
+
+        <Switch
+            android:id="@+id/co2_vibrate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="CO₂ alert vibrates (off: silent notification only)" />
+
+        <TextView
+            android:id="@+id/snooze_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/snooze2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="2 h" />
+
+            <Button
+                android:id="@+id/snooze4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="4 h" />
+
+            <Button
+                android:id="@+id/snooze24"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="24 h" />
+
+            <Button
+                android:id="@+id/snooze48"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="48 h" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/unsnooze"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Resume alarms now" />
 
         <Button
             android:id="@+id/battery"

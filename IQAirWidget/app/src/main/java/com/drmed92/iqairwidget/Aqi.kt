@@ -17,6 +17,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
+import android.os.PowerManager
 import android.text.format.DateFormat
 import android.util.SizeF
 import android.widget.RemoteViews
@@ -30,6 +31,7 @@ import java.net.UnknownHostException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.Date
@@ -38,7 +40,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** One air reading ready to display: outdoor from IQAir, or indoor from a ThingSpeak sensor channel. */
-class Reading(val aqi: Int, val place: String, val tempC: Int?, val humidity: Int?, val detail: String) {
+class Reading(val aqi: Int, val place: String, val tempC: Int?, val humidity: Int?, val detail: String, val co2: Int? = null) {
     companion object {
         private val POLLUTANTS = mapOf("p2" to "PM2.5", "p1" to "PM10", "o3" to "Ozone", "n2" to "NO₂", "s2" to "SO₂", "co" to "CO")
 
@@ -54,30 +56,37 @@ class Reading(val aqi: Int, val place: String, val tempC: Int?, val humidity: In
             )
         }
 
-        /** From ThingSpeak feeds.json?results=1. Fields are found by name (pm2.5, pm10, co2, temp, hum), not position. */
-        fun indoor(json: JSONObject): Reading {
+        /**
+         * From ThingSpeak feeds.json?results=1. Fields are found by name (pm2.5, pm10, co2, temp, hum), not position.
+         * [correct] applies the EPA's US-wide correction for Plantower sensors (Barkjohn 2021), which read high in humid air.
+         */
+        fun indoor(json: JSONObject, correct: Boolean = false): Reading {
             val channel = json.getJSONObject("channel")
             val feed = json.getJSONArray("feeds").getJSONObject(0)
             fun field(vararg names: String) = (1..8)
                 .firstOrNull { channel.optString("field$it").lowercase().filter(Char::isLetterOrDigit) in names }
                 ?.let { feed.optString("field$it").toDoubleOrNull() }
-            val pm25 = field("pm25") ?: throw JSONException("no PM2.5 reading")
-            val co2 = field("co2")
+            val raw = field("pm25") ?: throw JSONException("no PM2.5 reading")
+            val humidity = field("hum", "humidity")
+            // shortcut: the 2021 linear fit is meant for readings under ~343 µg/m³; above that EPA's 2023 piecewise fit is better
+            val pm25 = if (correct && humidity != null) maxOf(0.0, 0.524 * raw - 0.0862 * humidity + 5.75) else raw
+            val co2 = field("co2")?.roundToInt()
+            val pmText = if (pm25 == raw) "PM2.5 $raw µg/m³" else "PM2.5 %.1f µg/m³ (raw %s)".format(pm25, raw)
             return Reading(
                 maxOf(Aqi.aqiPm25(pm25), field("pm10")?.let { Aqi.aqiPm10(it) } ?: 0),
-                "Indoor", field("temp", "temperature")?.roundToInt(), field("hum", "humidity")?.roundToInt(),
-                listOfNotNull(co2?.let { "CO₂ ${it.roundToInt()} ppm" }, "PM2.5 $pm25 µg/m³").joinToString(" · "),
+                "Indoor", field("temp", "temperature")?.roundToInt(), humidity?.roundToInt(),
+                listOfNotNull(co2?.let { "CO₂ $it ppm" }, pmText).joinToString(" · "), co2,
             )
         }
     }
 }
 
 /**
- * Today's hourly forecast at the outdoor city (Open-Meteo air quality, CAMS model driven by weather), local hours 00–23.
+ * Hourly forecast for today and tomorrow at the outdoor city (Open-Meteo air quality, CAMS model driven by weather), local time.
  * AQI is computed per hour from PM2.5/PM10 like the indoor sensor's; Open-Meteo's own us_aqi is a 24 h average that hides spikes.
  */
 class Forecast(val hours: List<String>, val aqi: List<Int?>, val dust: List<Double?>, private val utcOffsetSec: Int) {
-    /** The current hour's index in the city's local time; -1 once the forecast is for another day. */
+    /** The current hour's index in the city's local time; -1 once the forecast no longer covers it. */
     fun nowIndex(nowMs: Long): Int = hours.indexOf(
         LocalDateTime.ofEpochSecond(nowMs / 1000, 0, ZoneOffset.ofTotalSeconds(utcOffsetSec)).truncatedTo(ChronoUnit.HOURS).toString(),
     )
@@ -100,10 +109,19 @@ object Aqi {
     private const val CHANNEL = "aqi"
     private const val NOTIFICATION_ID = 1
 
-    /** US AQI at which the widget switches to the warning chart. */
+    private const val DUST_ALARM_ID = 2
+    private const val CO2_ALARM_ID = 3
+
+    /** Default US AQI at which the dust warning starts; the app's setting overrides it. */
     const val ALERT_AQI = 180
 
-    /** Today's outlook: [text] names the worst hour still to come (or the station now), [alert] once it reaches ALERT_AQI. */
+    /** CO₂ (ppm) that vibrates once; it re-arms after the room drops below CO2_REARM. */
+    const val CO2_ALARM = 1000
+    private const val CO2_REARM = 900
+
+    fun alertAqi(p: SharedPreferences) = p.getInt("alert_aqi", ALERT_AQI)
+
+    /** The next 24 hours' outlook: [text] names the worst hour (or the station now), [alert] once it reaches the alert level. */
     class Outlook(val alert: Boolean, val text: String, val short: String, val chart: Bitmap)
 
     /** The text views of one reading's panel; comparison layouts have a second panel. */
@@ -121,7 +139,19 @@ object Aqi {
 
     fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences("aqi", Context.MODE_PRIVATE)
 
-    fun intervalMs(p: SharedPreferences) = p.getInt("interval", 5) * 60_000L
+    /** The update interval, stretched to 30 min during quiet hours while the screen is off. */
+    fun intervalMs(ctx: Context, p: SharedPreferences): Long {
+        val minutes = p.getInt("interval", 5)
+        return (if (p.getBoolean("quiet", true) && quiet(LocalTime.now().hour, screenOn(ctx))) maxOf(minutes, 30) else minutes) * 60_000L
+    }
+
+    /** Quiet hours: 22:00–07:00 with the screen off. */
+    fun quiet(hour: Int, screenOn: Boolean) = !screenOn && (hour >= 22 || hour < 7)
+
+    /** The CO₂ alarm may vibrate 09:00–22:00, and at night only while the screen is on. */
+    fun co2AlarmAllowed(hour: Int, screenOn: Boolean) = screenOn || hour in 9..21
+
+    private fun screenOn(ctx: Context) = ctx.getSystemService(PowerManager::class.java).isInteractive
 
     /** What a widget shows: "out" (IQAir), "in" (ThingSpeak sensor) or "both" side by side. */
     fun mode(p: SharedPreferences, widgetId: Int) = p.getString("mode_$widgetId", "out")!!
@@ -210,7 +240,7 @@ object Aqi {
     private fun openMeteo(lat: Double, lon: Double): JSONObject {
         val (code, json) = getJson(
             "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$lat&longitude=$lon" +
-                "&hourly=pm10,pm2_5,dust&timezone=auto&forecast_days=1",
+                "&hourly=pm10,pm2_5,dust&timezone=auto&forecast_days=2",
         )
         if (code >= 400) throw IOException(json.optString("reason", "HTTP $code"))
         Forecast.parse(json) // reject unusable data before it replaces the cached forecast
@@ -219,17 +249,18 @@ object Aqi {
 
     fun forecast(p: SharedPreferences): Forecast? = p.getString("fc_last", null)?.let { Forecast.parse(JSONObject(it)) }
 
-    /** (alert?, text, short text) for the worst forecast hour from [now] on, or the [station] reading when that is worse. */
-    fun outlookText(f: Forecast, now: Int, station: Int?): Triple<Boolean, String, String> {
-        val peak = (now until f.aqi.size).maxBy { f.aqi[it] ?: -1 }
+    /** (alert?, text, short text) for the worst forecast hour in the next 24 h, or the [station] reading when that is worse. */
+    fun outlookText(f: Forecast, now: Int, station: Int?, threshold: Int = ALERT_AQI): Triple<Boolean, String, String> {
+        val peak = (now until minOf(now + 24, f.aqi.size)).maxBy { f.aqi[it] ?: -1 }
         val peakAqi = f.aqi[peak] ?: -1
-        val alert = maxOf(peakAqi, station ?: 0) >= ALERT_AQI
+        val alert = maxOf(peakAqi, station ?: 0) >= threshold
         val mark = if (alert) "⚠ " else ""
-        val lead = if (alert) "⚠ " else "Today's peak: "
+        val lead = if (alert) "⚠ " else "Next 24 h peak: "
         if (station != null && station >= peakAqi) return Triple(alert, "${lead}AQI $station now", "$mark$station now")
         val hour = f.hours[peak].substring(11)
+        val day = if (f.hours[peak].take(10) != f.hours[now].take(10)) "tomorrow " else ""
         val dust = f.dust[peak]?.let { " · dust ${it.roundToInt()} µg/m³" } ?: ""
-        return Triple(alert, "${lead}AQI $peakAqi at $hour$dust", "$mark$peakAqi $hour")
+        return Triple(alert, "${lead}AQI $peakAqi at $day$hour$dust", "$mark$peakAqi $hour")
     }
 
     /** Today's outlook with a [width]×[height] chart drawn in [fg]; null without a forecast for today. */
@@ -237,17 +268,17 @@ object Aqi {
         val f = forecast(p) ?: return null
         val now = f.nowIndex(System.currentTimeMillis()).takeIf { it >= 0 } ?: return null
         val station = outdoor(p)?.aqi
-        val (alert, text, short) = outlookText(f, now, station)
-        return Outlook(alert, text, short, chart(f, now, station, width, height, fg))
+        val (alert, text, short) = outlookText(f, now, station, alertAqi(p))
+        return Outlook(alert, text, short, chart(f, now, station, alertAqi(p), width, height, fg))
     }
 
-    /** Today's hourly AQI as bars in band colours: past hours faded, dashed ALERT_AQI line, vertical line + dot = now/station. */
-    private fun chart(f: Forecast, now: Int, station: Int?, w: Int, h: Int, fg: Int): Bitmap {
+    /** Hourly AQI today and tomorrow as bars in band colours: past hours faded, dashed [threshold] line, line + dot = now/station. */
+    private fun chart(f: Forecast, now: Int, station: Int?, threshold: Int, w: Int, h: Int, fg: Int): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = h / 8f; strokeWidth = h / 80f }
         val plotH = h - paint.textSize * 1.3f
-        val top = (f.aqi.filterNotNull() + listOfNotNull(station) + ALERT_AQI).max() * 1.15f
+        val top = (f.aqi.filterNotNull() + listOfNotNull(station) + threshold).max() * 1.15f
         fun y(aqi: Int) = plotH * (1 - aqi / top)
         val slot = w.toFloat() / f.aqi.size
         f.aqi.forEachIndexed { i, a ->
@@ -258,20 +289,23 @@ object Aqi {
         }
         paint.color = fg
         paint.pathEffect = DashPathEffect(floatArrayOf(h / 25f, h / 40f), 0f)
-        canvas.drawLine(0f, y(ALERT_AQI), w.toFloat(), y(ALERT_AQI), paint)
+        canvas.drawLine(0f, y(threshold), w.toFloat(), y(threshold), paint)
+        // Midnight between today and tomorrow
+        for (i in 1 until f.hours.size) if (f.hours[i].endsWith("T00:00")) canvas.drawLine(i * slot, 0f, i * slot, plotH, paint)
         paint.pathEffect = null
-        canvas.drawText("$ALERT_AQI", 0f, y(ALERT_AQI) - paint.strokeWidth * 2, paint)
+        canvas.drawText("$threshold", 0f, y(threshold) - paint.strokeWidth * 2, paint)
         val x = (now + 0.5f) * slot
         canvas.drawLine(x, 0f, x, plotH, paint)
         if (station != null) canvas.drawCircle(x, y(station), slot * 0.4f, paint)
         paint.textAlign = Paint.Align.CENTER
-        for (i in f.hours.indices step 6) canvas.drawText(f.hours[i].substring(11, 13), (i + 0.5f) * slot, h - paint.descent(), paint)
+        val half = paint.measureText("00") / 2 // keeps the first label inside the bitmap
+        for (i in f.hours.indices step 6) canvas.drawText(f.hours[i].substring(11, 13), maxOf((i + 0.5f) * slot, half), h - paint.descent(), paint)
         return bmp
     }
 
     fun outdoor(p: SharedPreferences): Reading? = p.getString("last", null)?.let { Reading.outdoor(JSONObject(it)) }
 
-    fun indoor(p: SharedPreferences): Reading? = p.getString("in_last", null)?.let { Reading.indoor(JSONObject(it)) }
+    fun indoor(p: SharedPreferences): Reading? = p.getString("in_last", null)?.let { Reading.indoor(JSONObject(it), p.getBoolean("pms_fix", true)) }
 
     private fun widgetIds(ctx: Context): IntArray {
         val mgr = AppWidgetManager.getInstance(ctx)
@@ -360,6 +394,72 @@ object Aqi {
             )))
         }
         notification(ctx, p, outdoor.second, indoor.second, alert)
+        alarms(ctx, p, alert, indoor.second?.co2)
+    }
+
+    /** Vibrating alarms: once (with a tone) when the dust warning starts, once when CO₂ passes CO2_ALARM. */
+    private fun alarms(ctx: Context, p: SharedPreferences, dust: Outlook?, co2: Int?) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val edit = p.edit()
+        // Latches re-arm only once the warning has cleared, so a long dust day or stuffy evening alarms once.
+        // A muted alarm leaves its latch open, so it still goes off after the snooze if the warning lasts.
+        val snoozed = System.currentTimeMillis() < snoozedUntil(p)
+        when {
+            dust == null -> edit.putBoolean("dust_alarmed", false)
+            !p.getBoolean("dust_alarmed", false) && !snoozed && p.getBoolean("dust_alarm", true) -> {
+                alarm(ctx, nm, "dust", "Dust warning", DUST_ALARM_ID, dust.text, tone = true, vibrate = true, Notification.CATEGORY_ALARM)
+                edit.putBoolean("dust_alarmed", true)
+            }
+        }
+        when {
+            co2 == null -> {}
+            co2 < CO2_REARM -> edit.putBoolean("co2_alarmed", false)
+            // Do Not Disturb holds it back like the night rule: it goes off once DND ends if CO₂ is still high
+            co2 >= CO2_ALARM && !p.getBoolean("co2_alarmed", false) && !snoozed && p.getBoolean("co2_alarm", true) &&
+                !dnd(nm) && co2AlarmAllowed(LocalTime.now().hour, screenOn(ctx)) -> {
+                val vibrate = p.getBoolean("co2_vibrate", true)
+                alarm(
+                    ctx, nm, if (vibrate) "co2" else "co2_silent", "Indoor CO₂ warning", CO2_ALARM_ID,
+                    "Indoor CO₂ $co2 ppm: open a window or ventilate", tone = false, vibrate, Notification.CATEGORY_STATUS,
+                )
+                edit.putBoolean("co2_alarmed", true)
+            }
+        }
+        edit.apply()
+    }
+
+    fun snoozedUntil(p: SharedPreferences) = p.getLong("snooze_until", 0)
+
+    /** Mutes both alarms for [hours] (0 resumes) and clears any alarm still showing. */
+    fun snooze(ctx: Context, hours: Int) {
+        prefs(ctx).edit().putLong("snooze_until", if (hours == 0) 0 else System.currentTimeMillis() + hours * 3_600_000L).apply()
+        if (hours > 0) ctx.getSystemService(NotificationManager::class.java).apply { cancel(DUST_ALARM_ID); cancel(CO2_ALARM_ID) }
+    }
+
+    /** True while Do Not Disturb is on in any mode. */
+    private fun dnd(nm: NotificationManager) =
+        nm.currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
+
+    // A channel's sound and vibration are fixed once created, so each combination gets its own channel id.
+    // CATEGORY_ALARM lets the dust warning through DND's "alarms" exception; the CO₂ alarm uses a category DND holds back.
+    private fun alarm(
+        ctx: Context, nm: NotificationManager, channel: String, name: String, id: Int, text: String,
+        tone: Boolean, vibrate: Boolean, category: String,
+    ) {
+        nm.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH).apply {
+            if (!tone) setSound(null, null) // high importance otherwise plays the default notification tone
+            enableVibration(vibrate)
+            if (vibrate) vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 800)
+        })
+        nm.notify(id, Notification.Builder(ctx, channel)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle(name)
+            .setContentText(text)
+            .setCategory(category)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx))
+            .build())
     }
 
     /** Wide and large widgets while an alert is on: the warning, today's chart and the readings now. Tap opens the app. */
@@ -445,7 +545,7 @@ object Aqi {
             alarms.cancel(pi)
             return
         }
-        val at = maxOf(p.getLong("tried", 0) + intervalMs(p), System.currentTimeMillis() + 10_000)
+        val at = maxOf(p.getLong("tried", 0) + intervalMs(ctx, p), System.currentTimeMillis() + 10_000)
         // Wake-up + allow-while-idle so the lock screen / AOD number keeps updating with the screen off
         if (alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
