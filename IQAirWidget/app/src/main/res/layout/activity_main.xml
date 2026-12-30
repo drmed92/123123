@@ -207,7 +207,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingTop="8dp"
-            android:text="Indoor CO₂ above 1000 ppm: vibrate" />
+            android:text="Indoor CO₂ above 1000 ppm: alert (held back during Do Not Disturb)" />
+
+        <Switch
+            android:id="@+id/co2_vibrate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="CO₂ alert vibrates (off: silent notification only)" />
 
         <TextView
             android:id="@+id/snooze_state"

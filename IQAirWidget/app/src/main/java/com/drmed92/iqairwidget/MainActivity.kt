@@ -86,7 +86,7 @@ class MainActivity : Activity() {
         val quiet = findViewById<Switch>(R.id.quiet)
         quiet.isChecked = prefs.getBoolean("quiet", true)
         // Alarm switches and snoozing take effect at once, without Save
-        for ((id, key) in listOf(R.id.dust_alarm to "dust_alarm", R.id.co2_alarm to "co2_alarm")) {
+        for ((id, key) in listOf(R.id.dust_alarm to "dust_alarm", R.id.co2_alarm to "co2_alarm", R.id.co2_vibrate to "co2_vibrate")) {
             findViewById<Switch>(id).apply {
                 isChecked = prefs.getBoolean(key, true)
                 setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }

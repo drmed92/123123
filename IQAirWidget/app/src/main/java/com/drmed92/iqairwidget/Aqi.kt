@@ -407,16 +407,21 @@ object Aqi {
         when {
             dust == null -> edit.putBoolean("dust_alarmed", false)
             !p.getBoolean("dust_alarmed", false) && !snoozed && p.getBoolean("dust_alarm", true) -> {
-                alarm(ctx, nm, "dust", "Dust warning", DUST_ALARM_ID, dust.text, tone = true)
+                alarm(ctx, nm, "dust", "Dust warning", DUST_ALARM_ID, dust.text, tone = true, vibrate = true, Notification.CATEGORY_ALARM)
                 edit.putBoolean("dust_alarmed", true)
             }
         }
         when {
             co2 == null -> {}
             co2 < CO2_REARM -> edit.putBoolean("co2_alarmed", false)
+            // Do Not Disturb holds it back like the night rule: it goes off once DND ends if CO₂ is still high
             co2 >= CO2_ALARM && !p.getBoolean("co2_alarmed", false) && !snoozed && p.getBoolean("co2_alarm", true) &&
-                co2AlarmAllowed(LocalTime.now().hour, screenOn(ctx)) -> {
-                alarm(ctx, nm, "co2", "Indoor CO₂ warning", CO2_ALARM_ID, "Indoor CO₂ $co2 ppm: open a window or ventilate", tone = false)
+                !dnd(nm) && co2AlarmAllowed(LocalTime.now().hour, screenOn(ctx)) -> {
+                val vibrate = p.getBoolean("co2_vibrate", true)
+                alarm(
+                    ctx, nm, if (vibrate) "co2" else "co2_silent", "Indoor CO₂ warning", CO2_ALARM_ID,
+                    "Indoor CO₂ $co2 ppm: open a window or ventilate", tone = false, vibrate, Notification.CATEGORY_STATUS,
+                )
                 edit.putBoolean("co2_alarmed", true)
             }
         }
@@ -431,17 +436,26 @@ object Aqi {
         if (hours > 0) ctx.getSystemService(NotificationManager::class.java).apply { cancel(DUST_ALARM_ID); cancel(CO2_ALARM_ID) }
     }
 
-    private fun alarm(ctx: Context, nm: NotificationManager, channel: String, name: String, id: Int, text: String, tone: Boolean) {
+    /** True while Do Not Disturb is on in any mode. */
+    private fun dnd(nm: NotificationManager) =
+        nm.currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
+
+    // A channel's sound and vibration are fixed once created, so each combination gets its own channel id.
+    // CATEGORY_ALARM lets the dust warning through DND's "alarms" exception; the CO₂ alarm uses a category DND holds back.
+    private fun alarm(
+        ctx: Context, nm: NotificationManager, channel: String, name: String, id: Int, text: String,
+        tone: Boolean, vibrate: Boolean, category: String,
+    ) {
         nm.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH).apply {
             if (!tone) setSound(null, null) // high importance otherwise plays the default notification tone
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 800)
+            enableVibration(vibrate)
+            if (vibrate) vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 800)
         })
         nm.notify(id, Notification.Builder(ctx, channel)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle(name)
             .setContentText(text)
-            .setCategory(Notification.CATEGORY_ALARM)
+            .setCategory(category)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
